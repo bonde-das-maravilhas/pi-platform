@@ -1,4 +1,4 @@
-# PI-PLATFORM
-JS DO SITE INTEIRO AQUI
+# pi-platform
+Não sei oque não sei oque lá
 
 <img src="./coming-soon.jpg" width="500">
