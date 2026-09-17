@@ -1,4 +1,4 @@
 # PI-WEB
 FRONT END DO SITE INTEIRO AQUI
 
-<img src="https://www.magnific.com/br/vetores/coming-soon" width="500">
+<img src="./coming-soon.jpg" width="500">
