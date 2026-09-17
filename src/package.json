@@ -1,13 +1,13 @@
 {
-  "name": "scripts",
+  "name": "src",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "main.js",
   "scripts": {
     "dev": "node main.js"
   },
   "keywords": [],
-  "author": "",
   "type": "module",
+  "author": "",
   "license": "ISC",
   "description": "",
   "devDependencies": {
