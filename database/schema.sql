@@ -51,6 +51,8 @@ CREATE TABLE line_stations (
   metro_line_id INT NOT NULL,
   station_id INT NOT NULL,
   stop_order INT NOT NULL,
+  UNIQUE KEY unique_line_station_order (metro_line_id, stop_order),
+  UNIQUE KEY unique_line_station_pair (metro_line_id, station_id),
   FOREIGN KEY (metro_line_id) REFERENCES metro_lines(id) ON DELETE CASCADE,
   FOREIGN KEY (station_id) REFERENCES stations(id) ON DELETE CASCADE
 );
