@@ -1,0 +1,246 @@
+.line-page-main {
+    width: 100%;
+    max-width: 1120px;
+    margin: 40px auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+
+    h1 {
+        font-size: 28px;
+        font-weight: 700;
+        color: #0053A0;
+    }
+}
+
+
+.line-page-card {
+    background-color: #FFFFFF;
+    border: 1px solid #C6DDF8;
+    border-radius: 30px;
+    padding: 20px 24px;
+}
+
+.section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+
+    img {
+        width: 20px;
+        height: 20px;
+    }
+
+    h2 {
+        font-size: 16px;
+        font-weight: 700;
+        color: #231F20;
+    }
+}
+
+
+.status-grid {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 6px 0;
+}
+
+.status-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+
+    img {
+        width: 34px;
+        height: 34px;
+    }
+
+    .status-circle {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background-color: #4AD91E;
+        flex-shrink: 0;
+    }
+
+    .status-text-group {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+
+        .status-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #231F20;
+        }
+
+        .status-value {
+            font-size: 14px;
+            font-weight: 700;
+            color: #0053A0;
+        }
+
+        .normal-text {
+            color: #45D01E;
+        }
+    }
+}
+
+.line-content-columns {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+    flex-wrap: wrap;
+    width: 100%;
+
+    .line-col-left {
+        flex: 1;
+        min-width: 280px;
+    }
+
+    .line-col-right {
+        flex: 1.5;
+        min-width: 300px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+}
+
+.line-map-img {
+    width: 100%;
+    border-radius: 16px;
+}
+
+
+.line-description {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: #6E6F72;
+    margin-bottom: 18px;
+}
+
+.metrics-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.metric-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    img {
+        width: 28px;
+        height: 28px;
+        flex-shrink: 0;
+    }
+
+    .metric-text {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+
+        .metric-label {
+            font-size: 12px;
+            font-weight: 700;
+            color: #231F20;
+        }
+
+        .metric-value {
+            font-size: 12px;
+            font-weight: 600;
+            color: #0053A0;
+        }
+    }
+}
+.integrations-grid {
+    display: flex;
+    gap: 40px;
+    flex-wrap: wrap;
+}
+
+.integrations-column {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+
+    &:first-child {
+        border-right: 1px solid #E2ECF8;
+        padding-right: 16px;
+    }
+}
+
+.integration-item {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
+
+    .line-number {
+        width: 24px;
+        height: 24px;
+        font-size: 12px;
+    }
+
+    strong {
+        font-weight: 700;
+        color: #231F20;
+    }
+
+    .integration-line {
+        font-size: 11px;
+        color: #6E6F72;
+    }
+}
+
+.useful-grid {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.useful-item {
+    flex: 1 1 160px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-right: 1px solid #E2ECF8;
+
+    &:last-child {
+        border-right: none;
+    }
+
+    img {
+        width: 26px;
+        height: 26px;
+        margin-bottom: 4px;
+    }
+
+    h3 {
+        font-size: 12px;
+        font-weight: 700;
+        color: #231F20;
+    }
+
+    p {
+        font-size: 10px;
+        font-weight: 500;
+        line-height: 1.4;
+        color: #6E6F72;
+    }
+}
