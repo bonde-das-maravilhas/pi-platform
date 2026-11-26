@@ -1,7 +1,7 @@
 .perfil {
     width: 100%;
     margin: 0;
-    padding: 20px;
+    padding: 16px 0;
 }
 
 .perfil-card {
@@ -21,7 +21,7 @@
     border: 1px solid #C6DDF8;
     border-radius: 30px;
     flex-wrap: wrap;
-    padding: 20px 35px;
+    padding: 20px 24px;
 
     .avatar {
         width: 64px;
@@ -55,7 +55,7 @@
 
     .numeros {
         display: flex;
-        gap: 28px;
+        gap: 20px;
         list-style: none;
 
         li {
@@ -172,6 +172,10 @@
     }
 }
 
+body.dark-theme .rotas .route-local-save h3 {
+    color: var(--theme-text);
+}
+
 /* Post */
 .posts {
     display: flex;
@@ -220,5 +224,99 @@
     img {
         width: 26px;
         height: 26px;
+    }
+}
+
+body.dark-theme .perfil-topo,
+body.dark-theme .perfil-card,
+body.dark-theme .perfil-info {
+    border-color: var(--theme-border);
+    background: var(--theme-surface);
+    color: var(--theme-text);
+}
+
+body.dark-theme .abas,
+body.dark-theme .aba {
+    border-color: #475569;
+}
+
+body.dark-theme .aba {
+    background: var(--theme-surface-inset);
+    color: var(--theme-accent);
+}
+
+body.dark-theme .aba[aria-current="page"] {
+    background: #0053A0;
+    color: #F8FAFC;
+}
+
+body.dark-theme .boas-vindas p,
+body.dark-theme .config {
+    color: var(--theme-accent);
+}
+
+body.dark-theme .numeros strong,
+body.dark-theme .info-rotulo,
+body.dark-theme .profile-demo-note,
+body.dark-theme .profile-login-note {
+    color: var(--theme-text-secondary);
+}
+
+.profile-alerts,
+.profile-alerts .alert {
+    width: 100%;
+}
+
+.profile-alerts .alert-top-itens {
+    gap: 8px;
+}
+
+@media (max-width: 600px) {
+    .perfil {
+        padding: 12px;
+    }
+
+    .perfil-topo {
+        gap: 12px;
+        padding: 16px;
+    }
+
+    .perfil-topo .numeros {
+        width: 100%;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+    }
+
+    .perfil-topo .numeros li {
+        min-width: 0;
+        flex: 1;
+        font-size: 11px;
+        text-align: center;
+    }
+
+    .abas {
+        overflow-x: auto;
+    }
+
+    .aba {
+        flex: 1 0 auto;
+        padding: 10px 14px;
+        white-space: nowrap;
+    }
+
+    .painel {
+        padding: 16px;
+    }
+
+    .perfil-info {
+        flex-direction: column;
+        padding: 16px;
+    }
+
+    .rotas .suggested-card {
+        width: 100%;
+        max-width: none;
     }
 }

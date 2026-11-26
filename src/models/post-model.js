@@ -79,6 +79,16 @@ export async function findRecent(userId = null) {
   return addAttachments(rows.map(toPost));
 }
 
+export async function findByUserId(userId) {
+  const [rows] = await pool.query(
+    `${POST_SELECT}
+     WHERE p.user_id = ?
+     ORDER BY p.created_at DESC, p.id DESC`,
+    [userId, userId, userId]
+  );
+  return addAttachments(rows.map(toPost));
+}
+
 export async function findForAdmin({ search = '' } = {}) {
   let sql = `${POST_SELECT} WHERE 1=1`;
   const params = [0, 0];

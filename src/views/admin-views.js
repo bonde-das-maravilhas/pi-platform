@@ -79,6 +79,7 @@ function adminLayout({ title, active, user, content }) {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="/src/styles/admin.css">
+    <link rel="stylesheet" href="/src/styles/theme.css">
     <script src="/script/script.js" defer></script>
   </head>
   <body class="admin">
@@ -124,6 +125,7 @@ export function adminLoginPage({ next = '/admin/dashboard', error } = {}) {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="/src/styles/admin.css">
+    <link rel="stylesheet" href="/src/styles/theme.css">
     <script src="/script/script.js" defer></script>
   </head>
   <body class="login-body">
@@ -158,9 +160,10 @@ export function dashboardPage({ user, lines, reports, stats, message }) {
   const lineRows = lines
     .map((line) => {
       const status = LINE_STATUS[line.status] ?? LINE_STATUS.normal;
+      const lineColor = /^#[\da-f]{6}$/i.test(line.color) ? line.color : '#0053A0';
 
       return `<li class="line-row">
-        <span class="line-badge" style="background:#0053A0;color:#FFFFFF">${line.lineNumber}</span>
+        <span class="line-badge" style="background:${lineColor};color:#FFFFFF">${line.lineNumber}</span>
         <span class="line-name">Linha ${line.lineNumber} - ${esc(capitalize(line.line))}</span>
         <span class="line-status ${status.className}"><i class="dot"></i>${status.label}</span>
         <form class="line-status-form" method="POST" action="/admin/lines/${line.id}/status">

@@ -188,8 +188,18 @@ export async function planRoute(originId, destinationId) {
 
   const stationIds = [];
   const lineIds = [];
+  const routeSegments = [];
   let transfers = 0;
   for (const step of path) {
+    let segment = routeSegments[routeSegments.length - 1];
+    if (!segment || segment.lineId !== step.state.lineId) {
+      segment = { lineId: step.state.lineId, stationIds: [] };
+      routeSegments.push(segment);
+    }
+    if (segment.stationIds[segment.stationIds.length - 1] !== step.state.stationId) {
+      segment.stationIds.push(step.state.stationId);
+    }
+
     if (stationIds[stationIds.length - 1] !== step.state.stationId) {
       stationIds.push(step.state.stationId);
     }
@@ -212,6 +222,15 @@ export async function planRoute(originId, destinationId) {
       status: line.status,
     };
   });
+  const segments = routeSegments.map((segment) => {
+    const line = lineById.get(segment.lineId);
+    return {
+      lineNumber: line.lineNumber,
+      name: line.name,
+      color: line.color,
+      stations: segment.stationIds.map((id) => stationById.get(id)),
+    };
+  });
 
   return {
     available: true,
@@ -219,6 +238,7 @@ export async function planRoute(originId, destinationId) {
     destination: stationById.get(destinationId),
     stations: stationIds.map((id) => stationById.get(id)),
     lines: routeLines,
+    segments,
     transfers,
     stops: Math.max(0, stationIds.length - 1),
     status: routeLines.some((line) => line.status === 'warning') ? 'warning' : 'normal',

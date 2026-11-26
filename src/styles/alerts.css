@@ -21,16 +21,16 @@
 
 
 .alerts-grid {
-    display: flex;
-    justify-content: center;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    align-items: stretch;
     gap: 16px;
 }
 
 .recents-alerts-card {
     background: #FFFFFF;
-    width: 278px;
-    height: 232px;
+    width: 100%;
+    min-height: 220px;
     border: 1px solid #C6DDF8;
     border-radius: 20px;
     padding: 16px;
@@ -119,13 +119,13 @@
 
 .main-right {
     flex: 1;
-    min-width: 320px;
+    min-width: 0;
 }
 
 .network-status-card {
     background-color: #FFFFFF;
     border: 1px solid #C6DDF8;
-    border-radius: 30px;
+    border-radius: 20px;
     padding: 20px;
     display: flex;
     flex-direction: column;
@@ -189,6 +189,18 @@
 .status-text {
     font-size: 12px;
     font-weight: 700;
+}
+
+.line-status-normal .status-text {
+    color: #198754;
+}
+
+.line-status-warning .status-text {
+    color: #A16207;
+}
+
+.line-status-critical .status-text {
+    color: #B91C1C;
 }
 
 .details-popover {

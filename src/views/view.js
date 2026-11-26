@@ -24,6 +24,7 @@ function layout(title, content, { bodyClass = '', showFooter = true } = {}) {
       <link rel="stylesheet" href="/src/styles/style.css">
       ${pageStyle ? `<link rel="stylesheet" href="${pageStyle}">` : ''}
       <link rel="stylesheet" href="/src/styles/enhancements.css">
+      <link rel="stylesheet" href="/src/styles/theme.css">
 
       <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
       <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -79,14 +80,16 @@ function publicFooter() {
       <div class="info">
         <p class="info-p">Navegação</p>
         <a href="/map" class="footer-info">Mapa</a>
-        <a href="/community" class="footer-info">Comunidade</a>
+        <a href="/#route-planner" class="footer-info">Rotas</a>
         <a href="/alerts" class="footer-info">Alertas</a>
+        <a href="/community" class="footer-info">Comunidade</a>
+        <a href="/perfil/rotas" class="footer-info">Favoritos</a>
         <a href="/perfil" class="footer-info">Perfil</a>
       </div>
       <div class="info">
         <p class="info-p">Sobre</p>
         <a href="/about&amp;us" class="footer-info">Quem somos</a>
-        <a href="/Useful&amp;Questions" class="footer-info">Perguntas frequentes</a>
+        <a href="/Useful&amp;Questions" class="footer-info">Perguntas Frequentes</a>
         <a href="/Use&amp;terms" class="footer-info">Termos de uso</a>
         <a href="/policy&amp;terms" class="footer-info">Política de privacidade</a>
       </div>
@@ -101,13 +104,14 @@ function publicFooter() {
           </div>
         </div>
         <div class="att">
-          <p class="p-footer">Receba atualizações</p>
-          <div class="email-footer">
-            <input type="email" placeholder="Seu email" aria-label="Seu email" disabled>
-            <button type="button" disabled aria-label="Inscrição em breve">
+          <p class="p-footer">E-mail</p>
+          <div class="email-footer" role="group" aria-label="Campo de e-mail">
+            <input type="email" placeholder="Seu email" aria-label="Seu email" autocomplete="email">
+            <button type="button" data-footer-email-clear aria-label="Limpar email">
               <img src="/src/assets/images/white-arrow.svg" alt="">
             </button>
           </div>
+          <p class="footer-email-status" data-footer-email-status role="status" aria-live="polite" hidden></p>
         </div>
       </div>
     </footer>
@@ -1082,8 +1086,9 @@ function lineRail(lines) {
 }
 
 function routePlannerMarkup() {
-  return `<section class="route-planner route-planner-live" aria-labelledby="route-planner-title">
+  return `<section id="route-planner" class="route-planner route-planner-live" aria-labelledby="route-planner-title">
     <div class="route-title"><img src="/src/assets/images/train.svg" alt=""><h3 id="route-planner-title">Planeje sua rota</h3></div>
+    <p class="network-simulation-notice" role="note">Demonstração: nomes de estações reais, mas conexões e trajetos ilustrativos; não use como informação operacional.</p>
     <form class="route" data-route-planner>
       <div class="route-field">
         <label class="field-label" for="origin"><img src="/src/assets/images/pin-blue.svg" alt="">De</label>
@@ -1107,6 +1112,115 @@ function routePlannerMarkup() {
       <button class="find-route" type="submit"><img src="/src/assets/images/lupa-branca.svg" alt="">Encontrar melhor rota</button>
     </form>
     <div class="route-result" data-route-result role="status" aria-live="polite"></div>
+  </section>`;
+}
+
+function homeNetworkMap(network = { lines: [], stations: [] }) {
+  const mappedLines = (network.lines ?? []).map((line) => ({
+    ...line,
+    color: /^#[\da-f]{6}$/i.test(line.color) ? line.color : '#0053A0',
+    stations: (line.stations ?? []).filter((station) =>
+      station.latitude !== null && station.latitude !== undefined &&
+      station.longitude !== null && station.longitude !== undefined &&
+      Number.isFinite(Number(station.latitude)) && Number.isFinite(Number(station.longitude))
+    ),
+  })).filter((line) => line.stations.length > 1);
+
+  if (!mappedLines.length) {
+    return `<a class="home-map-preview is-placeholder" href="/map" aria-label="Abrir o mapa da rede">
+      <svg viewBox="0 0 640 360" role="img" aria-labelledby="home-map-title">
+        <title id="home-map-title">Ilustração vetorial de linhas de transporte</title>
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="8">
+          <path d="M-20 276 126 222 208 146 318 166 432 98 670 72" stroke="#0053A0"/>
+          <path d="M28 12 128 90 208 146 270 266 386 318 512 348" stroke="#EF4135"/>
+          <path d="M76 372 176 284 270 266 356 198 470 208 660 142" stroke="#00A859"/>
+          <path d="M168 -20 228 60 318 166 356 198 408 278 532 302" stroke="#FFDE00"/>
+          <path d="M-30 128 104 154 208 146 310 92 430 98 558 34" stroke="#7A3FA3"/>
+          <path d="M92 360 142 300 176 284 208 222 270 266 318 306" stroke="#F7931E"/>
+        </g>
+        <g fill="#F4F9FF" stroke="#6E6F72" stroke-width="3">
+          <circle cx="128" cy="90" r="7"/><circle cx="208" cy="146" r="7"/>
+          <circle cx="270" cy="266" r="7"/><circle cx="318" cy="166" r="7"/>
+          <circle cx="356" cy="198" r="7"/><circle cx="432" cy="98" r="7"/>
+          <circle cx="470" cy="208" r="7"/><circle cx="532" cy="302" r="7"/>
+        </g>
+      </svg>
+      <span class="home-map-caption">Ilustração da rede · <strong>abrir mapa</strong></span>
+    </a>`;
+  }
+
+  const stations = mappedLines.flatMap((line) => line.stations);
+  const latitudes = stations.map((station) => Number(station.latitude));
+  const longitudes = stations.map((station) => Number(station.longitude));
+  const minLatitude = Math.min(...latitudes);
+  const maxLatitude = Math.max(...latitudes);
+  const minLongitude = Math.min(...longitudes);
+  const maxLongitude = Math.max(...longitudes);
+  const latitudeSpan = Math.max(maxLatitude - minLatitude, 0.000001);
+  const longitudeSpan = Math.max(maxLongitude - minLongitude, 0.000001);
+  const pointFor = (station) => {
+    const x = 20 + ((Number(station.longitude) - minLongitude) / longitudeSpan) * 600;
+    const y = 20 + ((maxLatitude - Number(station.latitude)) / latitudeSpan) * 320;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  };
+  const paths = mappedLines.map((line) =>
+    `<polyline points="${line.stations.map(pointFor).join(' ')}" stroke="${line.color}"><title>Linha ${Number(line.lineNumber)} - ${escapeHtml(line.name)}</title></polyline>`
+  ).join('');
+  const stops = [...new Map(stations.map((station) => [station.id, station])).values()]
+    .map((station) => `<circle cx="${pointFor(station).split(',')[0]}" cy="${pointFor(station).split(',')[1]}" r="4"><title>${escapeHtml(station.name)}</title></circle>`)
+    .join('');
+
+  return `<a class="home-map-preview" href="/map" aria-label="Abrir o mapa da rede">
+    <svg viewBox="0 0 640 360" role="img" aria-labelledby="home-map-title">
+      <title id="home-map-title">Mapa vetorial das linhas e estações cadastradas</title>
+      <g class="home-map-lines">${paths}</g>
+      <g class="home-map-stations">${stops}</g>
+    </svg>
+    <span class="home-map-caption">Mapa da rede · <strong>abrir mapa</strong></span>
+  </a>`;
+}
+
+function routeSuggestionsMarkup(network = { lines: [] }) {
+  const hasNetworkStations = (network.lines ?? [])
+    .some((line) => (line.stations?.length ?? 0) > 1);
+  const suggestions = (network.lines ?? [])
+    .filter((line) => line.status !== 'critical' && (line.stations?.length ?? 0) > 1)
+    .slice(0, 3);
+
+  const cards = suggestions.map((line) => {
+    const origin = line.stations[0];
+    const destination = line.stations[line.stations.length - 1];
+    const color = /^#[\da-f]{6}$/i.test(line.color) ? line.color : '#0053A0';
+    const number = Number(line.lineNumber);
+    const stopCount = line.stations.length - 1;
+    return `<article class="suggested-card">
+      <span class="condition-route">Direta</span>
+      <div class="line-route-suggested">
+        <span class="line-number" style="background-color:${color}">${number}</span>
+        <img src="/src/assets/images/arrow-black.svg" alt="">
+        <span class="line-number" style="background-color:${color}">${number}</span>
+      </div>
+      <p class="place-to-place">${escapeHtml(origin.name)} → ${escapeHtml(destination.name)}</p>
+      <p class="time-route">${stopCount} ${stopCount === 1 ? 'estação' : 'estações'}</p>
+      <div class="transfer"><img src="/src/assets/images/transfer.svg" alt=""><p>Sem transferência</p></div>
+      <button class="route-button-seggested" type="button" data-route-suggestion
+        data-origin-id="${Number(origin.id)}" data-origin-name="${escapeHtml(origin.name)}"
+        data-destination-id="${Number(destination.id)}" data-destination-name="${escapeHtml(destination.name)}">
+        Ver rota <img src="/src/assets/images/vector.svg" alt="">
+      </button>
+    </article>`;
+  }).join('');
+
+  return `<section class="suggested-routes" aria-labelledby="suggested-routes-title">
+    <div class="suggested-title">
+      <img src="/src/assets/images/route.svg" alt="">
+      <h3 id="suggested-routes-title">Sugestão de rotas</h3>
+    </div>
+    ${cards
+      ? `<div class="cards-suggested-row">${cards}</div>`
+      : `<p class="route-suggestions-empty">${hasNetworkStations
+        ? 'Não há trajetos diretos disponíveis agora. Use o planejador para buscar uma rota.'
+        : 'As sugestões aparecerão quando houver estações e conexões cadastradas na rede.'}</p>`}
   </section>`;
 }
 
@@ -1231,7 +1345,7 @@ function postCard(post, user, returnTo = '/community') {
     <div class="post-content">
       <div class="line-title line-post">
         <span class="line-number" style="background-color:${lineColor}">${hasLine ? Number(post.lineNumber) : '•'}</span>
-        <p class="line">${hasLine ? `Linha ${Number(post.lineNumber)} - ${escapeHtml(post.lineName)}` : 'Publicação da comunidade'}</p>
+        <p class="line"${hasLine ? ` style="color:${lineColor}"` : ''}>${hasLine ? `Linha ${Number(post.lineNumber)} - ${escapeHtml(post.lineName)}` : 'Publicação da comunidade'}</p>
         <span class="signaling post-situation post-situation-${situation}">${escapeHtml(SITUATION_LABELS[situation])}</span>
       </div>
       <p class="post-text">${escapeHtml(post.content)}</p>
@@ -1272,14 +1386,16 @@ function statusCards(lines) {
   }).join('');
 }
 
-export function homePage({ lines = [], posts = [], user, message } = {}) {
+export function homePage({ lines = [], posts = [], network = { lines: [], stations: [] }, user, message } = {}) {
   return layout('Home', `
     ${sitePageHeader()}
     ${lineRail(lines)}
     <main class="home-page">
       <section class="main-left">
           ${messageBanner(message)}
+          ${homeNetworkMap(network)}
           ${routePlannerMarkup()}
+          ${routeSuggestionsMarkup(network)}
           ${postComposer({ lines, user, returnTo: '/' })}
       </section>
       <section class="main-right">
@@ -1307,6 +1423,7 @@ export function linePage(line, lines = []) {
   const color = /^#[\da-f]{6}$/i.test(line.color) ? line.color : '#0053A0';
   const status = ['normal', 'warning', 'critical'].includes(line.status) ? line.status : 'normal';
   const statusLabels = SITUATION_LABELS;
+  const statusIcon = status === 'normal' ? 'verify.svg' : 'alert.svg';
   const stations = Array.isArray(line.stations) ? line.stations : [];
   const mapContent = lineNumber === 1
     ? '<img class="line-map-img" src="/src/assets/images/linha-1-azul.png" alt="Mapa das estações da Linha 1 - Azul">'
@@ -1327,26 +1444,26 @@ export function linePage(line, lines = []) {
 
       <section class="line-page-card">
         <div class="section-title">
-          <img src="/src/assets/images/real-time-situation.svg" alt="">
+          <img src="/src/assets/images/clock.svg" alt="">
           <h2>Situação em tempo real</h2>
         </div>
         <div class="status-grid">
           <div class="status-item">
-            <span class="status-circle" style="background-color:${status === 'critical' ? '#dc3545' : status === 'warning' ? '#ffc107' : '#28a745'}"></span>
+            <img src="/src/assets/images/${statusIcon}" alt="">
             <div class="status-text-group">
               <span class="status-label">Status oficial</span>
               <strong class="status-value line-status-badge is-${status}">${escapeHtml(statusLabels[status])}</strong>
             </div>
           </div>
           <div class="status-item">
-            <img src="/src/assets/images/community-contribute.svg" alt="">
+            <img src="/src/assets/images/community.svg" alt="">
             <div class="status-text-group">
               <span class="status-label">Lotação</span>
               <strong class="status-value">Sem relatos suficientes</strong>
             </div>
           </div>
           <div class="status-item">
-            <img src="/src/assets/images/clock-blue.svg" alt="">
+            <img src="/src/assets/images/clock.svg" alt="">
             <div class="status-text-group">
               <span class="status-label">Atrasos</span>
               <strong class="status-value">${status === 'warning' ? 'Com atraso' : status === 'critical' ? 'Linha paralisada' : 'Sem alertas oficiais'}</strong>
@@ -1379,14 +1496,14 @@ export function linePage(line, lines = []) {
                 <div class="metric-text"><span class="metric-label">Estações cadastradas</span><strong class="metric-value">${stations.length}</strong></div>
               </div>
               <div class="metric-item">
-                <img src="/src/assets/images/clock-blue.svg" alt="">
+                <img src="/src/assets/images/${statusIcon}" alt="">
                 <div class="metric-text"><span class="metric-label">Status oficial</span><strong class="metric-value">${escapeHtml(statusLabels[status])}</strong></div>
               </div>
             </div>
           </section>
           <section class="line-page-card">
             <div class="section-title">
-              <img src="/src/assets/images/transfer-blue.svg" alt="">
+              <img src="/src/assets/images/transfer.svg" alt="">
               <h2>Estações atendidas</h2>
             </div>
             <div class="integrations-grid">
@@ -1429,10 +1546,10 @@ export function commentPage() {
             </form>
 
             <div class="itens-interact">
-                <a href="">
+                <a href="/alerts">
                     <img src="/src/assets/images/sino.svg" alt="sino icon">
                 </a>
-                <a href="">
+                <a href="/community">
                     <img src="/src/assets/images/megafone.svg" alt="megfone icon">
                 </a>
                 <button type="button">
@@ -1826,6 +1943,7 @@ export function commentPage() {
 }
 
 export function commentDetailPage({ post, comments = [], lines = [], user, error, value = '', message } = {}) {
+  const lineColor = /^#[\da-f]{6}$/i.test(post?.lineColor) ? post.lineColor : '#0053A0';
   const postContent = post
     ? `<article class="main-post">
         <div class="post-top-itens">
@@ -1836,7 +1954,7 @@ export function commentDetailPage({ post, comments = [], lines = [], user, error
         <div class="post-content">
           ${post.lineNumber ? `<div class="line-title line-post">
             <span class="line-number" style="background-color:${/^#[\da-f]{6}$/i.test(post.lineColor) ? post.lineColor : '#0053A0'}">${Number(post.lineNumber)}</span>
-            <p class="line">Linha ${Number(post.lineNumber)} - ${escapeHtml(post.lineName)}</p>
+            <p class="line" style="color:${lineColor}">Linha ${Number(post.lineNumber)} - ${escapeHtml(post.lineName)}</p>
           </div>` : ''}
           <p>${escapeHtml(post.content)}</p>
           ${post.attachments?.length ? `<div class="post-media">${postMediaMarkup(post.attachments)}</div>` : ''}
@@ -1905,6 +2023,19 @@ export function commentDetailPage({ post, comments = [], lines = [], user, error
       </section>
     </main>
   `);
+}
+
+function profileSummary(user) {
+  const name = escapeHtml(user ? user.name : 'Visitante');
+  return `<section class="perfil-topo">
+    <div class="avatar"><img src="/src/assets/images/perfil.svg" alt=""></div>
+    <div class="boas-vindas"><p>Bem-vindo,</p><h1>${name}</h1></div>
+    <ul class="numeros">
+      <li><img src="/src/assets/images/verify.svg" alt=""><strong>—</strong>Posts confirmados</li>
+      <li><img src="/src/assets/images/bookmark.svg" alt=""><strong>—</strong>Rotas salvas</li>
+      <li><img src="/src/assets/images/community.svg" alt=""><strong>—</strong>Comunidade</li>
+    </ul>
+  </section>`;
 }
 
 export function profilePage(user) {
@@ -2281,93 +2412,80 @@ export function profilePage(user) {
         </section>
     </header>
 
-    <main class="profile-page">
-      <section class="profile-summary">
-        <div class="profile-avatar"><img src="/src/assets/images/perfil.svg" alt=""></div>
-        <div class="profile-greeting">
-          <p>Bem-vindo,</p>
-          <h1>${profileName}</h1>
-          ${profileEmail ? `<p>${profileEmail}</p>` : ''}
-        </div>
-        <div class="profile-stat"><strong>-</strong><span>Publicações</span></div>
-        <div class="profile-stat"><strong>-</strong><span>Rotas salvas</span></div>
-      </section>
+    <main class="perfil">
+      ${profileSummary(user)}
       ${user ? '' : '<p class="profile-login-note">Faça <a href="/login">login</a> para acessar suas informações pessoais.</p>'}
-      <section class="profile-card">
-        <nav class="profile-tabs" aria-label="Seções do perfil">
-          <a class="is-active" href="/perfil" aria-current="page">Perfil</a>
-          <a href="/perfil/rotas">Rotas salvas</a>
-          <a href="/perfil/posts">Publicações</a>
+      <section class="perfil-card">
+        <nav class="abas" aria-label="Seções do perfil">
+          <a class="aba" href="/perfil" aria-current="page">Perfil</a>
+          <a class="aba" href="/perfil/rotas">Rotas salvas</a>
+          <a class="aba" href="/perfil/posts">Post</a>
         </nav>
-        <div class="profile-information">
+        <section class="painel">
+          <div class="perfil-info">
           <section>
             <h2>Informações</h2>
-            <dl>
-              <div><dt>Localização</dt><dd>Não informada</dd></div>
-              <div><dt>Email</dt><dd>${profileEmail || 'Entre para ver suas informações'}</dd></div>
-            </dl>
+            <div class="info-item"><p class="info-rotulo">Localização</p><p class="info-valor">Não informada</p></div>
+            <div class="info-item"><p class="info-rotulo">Membro desde</p><p class="info-valor">${user?.createdAt ? escapeHtml(new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date(user.createdAt))) : 'Não informado'}</p></div>
+            <div class="info-item"><p class="info-rotulo">Email</p><p class="info-valor">${profileEmail || 'Entre para ver suas informações'}</p></div>
           </section>
           <section>
             <h2>Sobre mim</h2>
             <p>Este espaço reúne suas informações e atividades na comunidade KeepiMov.</p>
           </section>
-        </div>
-        ${user ? '<form class="profile-logout" method="POST" action="/logout"><button class="content-button" type="submit">Sair da conta</button></form>' : ''}
+          </div>
+          ${user ? '<form class="profile-logout" method="POST" action="/logout"><button class="content-button" type="submit">Sair da conta</button></form>' : ''}
+        </section>
       </section>
     </main>
     `);
 }
 
-export function profilePostsPage(user) {
-  const author = escapeHtml(user ? user.name : 'Passageiro KeepiMov');
-  const posts = [
-    'A Linha 5 está bastante cheia neste momento. Se puder, considere aguardar o próximo trem.',
-    'Compartilhando uma atualização para ajudar quem está planejando o trajeto.',
-    'Movimento intenso na estação. Confira os avisos antes de embarcar.',
-  ];
-  const postCards = posts.map((content) => `
-    <article class="post profile-post-card">
-      <div class="post-top-itens">
-        <img src="/src/assets/images/perfil.svg" alt="">
-        <a href="/perfil">${author}</a>
-        <p class="hour">Atualização recente</p>
-      </div>
-      <div class="post-content">
-        <div class="line-title line-post"><span class="line-number">5</span><p class="line">Linha 5 - Lilás</p></div>
-        <p>${content}</p>
-        <div class="like-deslike">
-          <span class="profile-reaction"><img src="/src/assets/images/like-blue.svg" alt="">12</span>
-          <a class="comments-link" href="/comentarios"><img src="/src/assets/images/coments.svg" alt="">Comentários</a>
-        </div>
-      </div>
-    </article>
-  `).join('');
-
+export function profilePostsPage(user, lines = [], posts = []) {
+  const postCards = posts.map((post) => postCard(post, user, '/perfil/posts')).join('');
   return layout('Perfil', `
     ${sitePageHeader()}
-    <main class="profile-page">
-      <section class="profile-summary">
-        <div class="profile-avatar"><img src="/src/assets/images/perfil.svg" alt=""></div>
-        <div class="profile-greeting"><p>Publicações de</p><h1>${escapeHtml(user ? user.name : 'Visitante')}</h1></div>
-      </section>
-      <section class="profile-card">
-        <nav class="profile-tabs" aria-label="Seções do perfil">
-          <a href="/perfil">Perfil</a>
-          <a href="/perfil/rotas">Rotas salvas</a>
-          <a class="is-active" href="/perfil/posts" aria-current="page">Publicações</a>
+    ${lineRail(lines)}
+    <main class="perfil">
+      ${profileSummary(user)}
+      <section class="perfil-card">
+        <nav class="abas" aria-label="Seções do perfil">
+          <a class="aba" href="/perfil">Perfil</a>
+          <a class="aba" href="/perfil/rotas">Rotas salvas</a>
+          <a class="aba" href="/perfil/posts" aria-current="page">Post</a>
         </nav>
-        <p class="profile-demo-note">Conteúdo demonstrativo da tela de perfil.</p>
-        <div class="profile-posts-list">${postCards}</div>
+        <section class="painel">
+          <div class="painel-post">
+            <div class="post-coluna">
+              <div class="community-title">
+                <img src="/src/assets/images/community.svg" alt="">
+                <h3>Meus Posts</h3>
+              </div>
+              <div class="posts">
+                ${user ? postCards || '<p class="comment-empty-state">Você ainda não publicou atualizações.</p>' : '<p class="profile-login-note">Faça <a href="/login">login</a> para ver suas publicações.</p>'}
+              </div>
+            </div>
+          </div>
+        </section>
       </section>
+      <aside class="profile-alerts">
+          <div class="alert">
+            <div class="alert-top-itens">
+              <div class="alert-title"><img src="/src/assets/images/alert.svg" alt=""><h3>Alertas recentes</h3></div>
+              <a href="/alerts">Ver todos</a>
+            </div>
+            ${statusCards(lines)}
+          </div>
+      </aside>
     </main>
   `);
 }
 
-export function profileRoutesPage(user) {
+export function profileRoutesPage(user, lines = []) {
   const routes = ['Casa → Trabalho', 'Casa → Centro', 'Casa → Estudos'];
   const routeCards = routes.map((route) => `
     <article class="suggested-card profile-route-card">
-      <div class="route-local-save"><h3>${route}</h3><img src="/src/assets/images/save.svg" alt=""></div>
+      <div class="route-local-save"><h3>${route}</h3><img src="/src/assets/images/bookmark.svg" alt=""></div>
       <div class="line-route-suggested">
         <span class="line-number" style="background-color:#004B87">1</span>
         <img src="/src/assets/images/arrow-black.svg" alt="">
@@ -2375,7 +2493,7 @@ export function profileRoutesPage(user) {
       </div>
       <div class="route-details">
         <div class="transfer"><img src="/src/assets/images/transfer.svg" alt=""><p>1 transferência</p></div>
-        <div class="transfer"><img src="/src/assets/images/clock-grey.svg" alt=""><p>30 min</p></div>
+        <div class="transfer"><img src="/src/assets/images/clock.svg" alt=""><p>30 min</p></div>
       </div>
       <a class="route-button-seggested" href="/map">Ver rota <img src="/src/assets/images/vector.svg" alt=""></a>
     </article>
@@ -2383,19 +2501,23 @@ export function profileRoutesPage(user) {
 
   return layout('Perfil', `
     ${sitePageHeader()}
-    <main class="profile-page">
-      <section class="profile-summary">
-        <div class="profile-avatar"><img src="/src/assets/images/perfil.svg" alt=""></div>
-        <div class="profile-greeting"><p>Rotas salvas de</p><h1>${escapeHtml(user ? user.name : 'Visitante')}</h1></div>
-      </section>
-      <section class="profile-card">
-        <nav class="profile-tabs" aria-label="Seções do perfil">
-          <a href="/perfil">Perfil</a>
-          <a class="is-active" href="/perfil/rotas" aria-current="page">Rotas salvas</a>
-          <a href="/perfil/posts">Publicações</a>
+    ${lineRail(lines)}
+    <main class="perfil">
+      ${profileSummary(user)}
+      <section class="perfil-card">
+        <nav class="abas" aria-label="Seções do perfil">
+          <a class="aba" href="/perfil">Perfil</a>
+          <a class="aba" href="/perfil/rotas" aria-current="page">Rotas salvas</a>
+          <a class="aba" href="/perfil/posts">Post</a>
         </nav>
-        <p class="profile-demo-note">Exemplos visuais; o salvamento de rotas ainda não está integrado.</p>
-        <div class="profile-routes-list">${routeCards}</div>
+        <section class="painel">
+          <div class="save-routes-tittle">
+            <img src="/src/assets/images/bookmark.svg" alt="">
+            <h2>Rotas salvas</h2>
+          </div>
+          <p class="profile-demo-note">Exemplos visuais; o salvamento de rotas ainda não está integrado.</p>
+          <div class="rotas">${routeCards}</div>
+        </section>
       </section>
     </main>
   `);
@@ -2425,7 +2547,7 @@ export function forgotPasswordPage({ lines = [] } = {}) {
         </div>
       </section>
     </main>
-  `, { bodyClass: 'login-page' });
+  `, { bodyClass: 'forgot-password-page' });
 }
 
 export function faqPage() {
@@ -2553,7 +2675,7 @@ export function mapPage(network = { lines: [], stations: [] }) {
   const lineTracks = lines.map((line) => {
     const color = /^#[\da-f]{6}$/i.test(line.color) ? line.color : '#0053A0';
     const status = SITUATION_LABELS[line.status] ? line.status : 'normal';
-    return `<article class="network-line-card">
+    return `<article class="network-line-card" data-line-number="${Number(line.lineNumber)}">
       <header class="network-line-heading">
         <span class="network-line-number" style="--line-color:${color}">${Number(line.lineNumber)}</span>
         <div><h2>Linha ${Number(line.lineNumber)} - ${escapeHtml(line.name)}</h2>
@@ -2571,11 +2693,11 @@ export function mapPage(network = { lines: [], stations: [] }) {
   return layout('Mapa', `
     ${sitePageHeader()}
     <main class="content-page">
-      <section class="content-heading"><p class="content-eyebrow">Rede de transporte</p><h1>Mapa das linhas</h1><p>Diagrama construído com as estações e conexões cadastradas. Clique em uma estação para adicioná-la ao planejador.</p></section>
+      <section class="content-heading"><p class="content-eyebrow">Rede de transporte</p><h1>Mapa das linhas</h1><p>Diagrama demonstrativo com nomes de estações reais e conexões ilustrativas. Clique em uma estação para adicioná-la ao planejador.</p></section>
       ${routePlannerMarkup()}
       <section class="network-map" aria-label="Diagrama da rede">
         ${lineTracks || '<p class="comment-empty-state">Nenhuma linha cadastrada.</p>'}
-        ${network.stations?.length ? '' : '<p class="comment-empty-state">O mapa aguarda o cadastro de estações e suas conexões. O arquivo seed atual não contém esses dados.</p>'}
+        ${network.stations?.length ? '' : '<p class="comment-empty-state">O mapa aguarda o cadastro de estações e suas conexões.</p>'}
       </section>
     </main>
   `);
@@ -3479,7 +3601,26 @@ export function communityPage() {
     `);
 }
 
-export function alertsPage() {
+export function alertsPage(lines = []) {
+  const statusLabels = { normal: 'Normal', warning: 'Com atraso', critical: 'Paralisada' };
+  const statusColors = { normal: '#28a745', warning: '#ffc107', critical: '#dc3545' };
+  const overviewRows = lines.map((line) => {
+    const lineNumber = Number(line.lineNumber);
+    const status = Object.hasOwn(statusLabels, line.status) ? line.status : 'normal';
+    const color = /^#[\da-f]{6}$/i.test(line.color) ? line.color : '#0053A0';
+
+    return `<div class="status-row" data-line-number="${lineNumber}">
+      <div class="line-info-group">
+        <span class="line-number" style="background-color: ${color}${lineNumber === 4 ? '; color: #231F20' : ''}">${lineNumber}</span>
+        <span class="line-name">Linha ${lineNumber} - ${escapeHtml(line.line)}</span>
+      </div>
+      <div class="line-status line-status-${status}">
+        <span class="status-dot" style="background-color: ${statusColors[status]}"></span>
+        <span class="status-text">${statusLabels[status]}</span>
+      </div>
+    </div>`;
+  }).join('');
+
   return layout('Alertas', `
     
     <header>
@@ -4281,172 +4422,7 @@ export function alertsPage() {
                         <span>Linhas</span>
                         <span>Status</span>
                     </div>
-
-
-                    <div class="status-row">
-                        <div class="line-info-group">
-                            <span class="line-number" style="background-color: #004B87;">1</span>
-                            <span class="line-name">Linha 1 - Azul</span>
-                        </div>
-                        <div class="line-status">
-                            <span class="status-dot"></span>
-                            <span class="status-text">Normal</span>
-                        </div>
-                    </div>
-
-                    <div class="status-row">
-                        <div class="line-info-group">
-                            <span class="line-number" style="background-color: #008060;">2</span>
-                            <span class="line-name">Linha 2 - Verde</span>
-                        </div>
-                        <div class="line-status">
-                            <span class="status-dot"></span>
-                            <span class="status-text">Normal</span>
-                        </div>
-                    </div>
-
-                    <div class="status-row">
-                        <div class="line-info-group">
-                            <span class="line-number" style="background-color: #EE3E33;">3</span>
-                            <span class="line-name">Linha 3 - Vermelha</span>
-                        </div>
-                        <div class="line-status">
-                            <span class="status-dot"></span>
-                            <span class="status-text">Normal</span>
-                        </div>
-                    </div>
-
-                    <div class="status-row">
-                        <div class="line-info-group">
-                            <span class="line-number" style="background-color: #FFDE00; color: #231F20;">4</span>
-                            <span class="line-name">Linha 4 - Amarela</span>
-                        </div>
-                        <div class="line-status">
-                            <span class="status-dot"></span>
-                            <span class="status-text">Normal</span>
-                        </div>
-                    </div>
-
-                    <div class="status-row">
-                        <div class="line-info-group">
-                            <span class="line-number" style="background-color: #7A3FA3;">5</span>
-                            <span class="line-name">Linha 5 - Lilás</span>
-                        </div>
-                        <div class="line-status">
-                            <span class="status-dot"></span>
-                            <span class="status-text">Normal</span>
-                        </div>
-                    </div>
-
-                    <div class="status-row">
-                        <div class="line-info-group">
-                            <span class="line-number" style="background-color: #F7931E;">6</span>
-                            <span class="line-name">Linha 6 - Laranja</span>
-                        </div>
-                        <div class="line-status">
-                            <span class="status-dot"></span>
-                            <span class="status-text">Normal</span>
-                        </div>
-                    </div>
-
-                    <div class="status-row">
-                        <div class="line-info-group">
-                            <span class="line-number" style="background-color: #9A145C;">7</span>
-                            <span class="line-name">Linha 7 - Rubi</span>
-                        </div>
-                        <div class="line-status">
-                            <span class="status-dot"></span>
-                            <span class="status-text">Normal</span>
-                        </div>
-                    </div>
-
-                    <div class="status-row">
-                        <div class="line-info-group">
-                            <span class="line-number" style="background-color: #9C9E9F;">8</span>
-                            <span class="line-name">Linha 8 - Diamante</span>
-                        </div>
-                        <div class="line-status">
-                            <span class="status-dot"></span>
-                            <span class="status-text">Normal</span>
-                        </div>
-                    </div>
-
-                    <div class="status-row">
-                        <div class="line-info-group">
-                            <span class="line-number" style="background-color: #00A9A5;">9</span>
-                            <span class="line-name">Linha 9 - Esmeralda</span>
-                        </div>
-                        <div class="line-status">
-                            <span class="status-dot"></span>
-                            <span class="status-text">Normal</span>
-                        </div>
-                    </div>
-
-                    <div class="status-row">
-                        <div class="line-info-group">
-                            <span class="line-number" style="background-color: #007681;">10</span>
-                            <span class="line-name">Linha 10 - Turquesa</span>
-                        </div>
-                        <div class="line-status">
-                            <span class="status-dot"></span>
-                            <span class="status-text">Normal</span>
-                        </div>
-                    </div>
-
-                    <div class="status-row">
-                        <div class="line-info-group">
-                            <span class="line-number" style="background-color: #F37032;">11</span>
-                            <span class="line-name">Linha 11 - Coral</span>
-                        </div>
-                        <div class="line-status">
-                            <span class="status-dot"></span>
-                            <span class="status-text">Normal</span>
-                        </div>
-                    </div>
-
-                    <div class="status-row">
-                        <div class="line-info-group">
-                            <span class="line-number" style="background-color: #0B3A70;">12</span>
-                            <span class="line-name">Linha 12 - Safira</span>
-                        </div>
-                        <div class="line-status">
-                            <span class="status-dot"></span>
-                            <span class="status-text">Normal</span>
-                        </div>
-                    </div>
-
-                    <div class="status-row">
-                        <div class="line-info-group">
-                            <span class="line-number" style="background-color: #00A859;">13</span>
-                            <span class="line-name">Linha 13 - Jade</span>
-                        </div>
-                        <div class="line-status">
-                            <span class="status-dot"></span>
-                            <span class="status-text">Normal</span>
-                        </div>
-                    </div>
-
-                    <div class="status-row">
-                        <div class="line-info-group">
-                            <span class="line-number" style="background-color: #7D8285;">15</span>
-                            <span class="line-name">Linha 15 - Prata</span>
-                        </div>
-                        <div class="line-status">
-                            <span class="status-dot"></span>
-                            <span class="status-text">Normal</span>
-                        </div>
-                    </div>
-
-                    <div class="status-row">
-                        <div class="line-info-group">
-                            <span class="line-number" style="background-color: #9D8A4E;">17</span>
-                            <span class="line-name">Linha 17 - Ouro</span>
-                        </div>
-                        <div class="line-status">
-                            <span class="status-dot"></span>
-                            <span class="status-text">Normal</span>
-                        </div>
-                    </div>
+                    ${overviewRows}
                 </div>
             </div>
         </section>
@@ -4549,7 +4525,7 @@ export function loginPage({ lines = [], next = '/perfil', error } = {}) {
     <main class="container-login">
       <section class="login-card">
         <div class="login-form-area">
-          <h2 class="title-login">LOGIN</h2>
+          <h2 class="title-login" id="login-title">LOGIN</h2>
           <form class="login-form" method="POST" action="${escapeHtml(action)}">
             <div class="form-group">
               <label for="login-email">USUÁRIO</label>
@@ -4562,14 +4538,23 @@ export function loginPage({ lines = [], next = '/perfil', error } = {}) {
                 <p class="login-link">Esqueceu a senha? <a href="/esqueceu">Recuperar senha</a></p>
               </div>
             </div>
-            ${error ? `<p class="login-error" role="alert">${escapeHtml(error)}</p>` : ''}
+            ${error ? `<p class="form-error login-error" role="alert">${escapeHtml(error)}</p>` : ''}
             <button type="submit" class="botao-entrar">ENTRAR</button>
             <p class="cadastro-redirect">Ainda não possui um login? <a href="/register">Cadastre-se</a></p>
           </form>
+          <div class="divider"><span>ou</span></div>
+          <div class="social-login">
+            <button type="button" class="botao-social" disabled title="Login com Google em breve">
+              <img src="/src/assets/images/google.svg" alt="">Google
+            </button>
+            <button type="button" class="botao-social" disabled title="Login com GitHub em breve">
+              <img src="/src/assets/images/github.svg" alt="">GitHub
+            </button>
+          </div>
         </div>
       </section>
     </main>
-  `);
+  `, { bodyClass: 'login-page' });
 }
 
 export function accountStatusPage(user) {

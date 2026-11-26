@@ -18,11 +18,12 @@ import * as postModel from '../models/post-model.js';
 import * as networkModel from '../models/network-model.js';
 
 export async function home({ response, user, query }) {
-  const [lines, posts] = await Promise.all([
+  const [lines, posts, network] = await Promise.all([
     lineModel.findAllWithStatus(),
     postModel.findRecent(user?.id),
+    networkModel.findNetwork(),
   ]);
-  return sendHtml(response, 200, homePage({ lines, posts, user, message: query.get('msg') }));
+  return sendHtml(response, 200, homePage({ lines, posts, network, user, message: query.get('msg') }));
 }
 
 export async function map({ response }) {
@@ -34,12 +35,17 @@ export function profile({ response, user }) {
   return sendHtml(response, 200, profilePage(user));
 }
 
-export function profilePosts({ response, user }) {
-  return sendHtml(response, 200, profilePostsPage(user));
+export async function profilePosts({ response, user }) {
+  const [lines, posts] = await Promise.all([
+    lineModel.findAllWithStatus(),
+    user ? postModel.findByUserId(user.id) : Promise.resolve([]),
+  ]);
+  return sendHtml(response, 200, profilePostsPage(user, lines, posts));
 }
 
-export function profileRoutes({ response, user }) {
-  return sendHtml(response, 200, profileRoutesPage(user));
+export async function profileRoutes({ response, user }) {
+  const lines = await lineModel.findAllWithStatus();
+  return sendHtml(response, 200, profileRoutesPage(user, lines));
 }
 
 export async function forgotPassword({ response }) {
@@ -71,8 +77,9 @@ export async function community({ response, user, query }) {
   return sendHtml(response, 200, communityFeedPage({ posts, lines, user, message: query.get('msg') }));
 }
 
-export function alerts({ response }) {
-  return sendHtml(response, 200, alertsPage());
+export async function alerts({ response }) {
+  const lines = await lineModel.findAllWithStatus();
+  return sendHtml(response, 200, alertsPage(lines));
 }
 
 

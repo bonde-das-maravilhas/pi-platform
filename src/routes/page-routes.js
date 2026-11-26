@@ -6,9 +6,9 @@ import * as postController from '../controllers/post-controller.js';
 export const pageRoutes = [
   { method: 'GET', path: '/', handler: pageController.home, optionalAuth: true },
   { method: 'GET', path: '/map', handler: pageController.map },
-  { method: 'GET', path: '/perfil', handler: pageController.profile, optionalAuth: true },
-  { method: 'GET', path: '/perfil/posts', handler: pageController.profilePosts, optionalAuth: true },
-  { method: 'GET', path: '/perfil/rotas', handler: pageController.profileRoutes, optionalAuth: true },
+  { method: 'GET', path: '/perfil', handler: pageController.profile, access: 'authenticated' },
+  { method: 'GET', path: '/perfil/posts', handler: pageController.profilePosts, access: 'authenticated' },
+  { method: 'GET', path: '/perfil/rotas', handler: pageController.profileRoutes, access: 'authenticated' },
   { method: 'GET', path: '/esqueceu', handler: pageController.forgotPassword },
   { method: 'GET', path: '/forgot-password', handler: pageController.forgotPassword },
   { method: 'GET', path: '/login', handler: authController.showLogin, optionalAuth: true },

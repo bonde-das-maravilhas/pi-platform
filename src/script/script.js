@@ -54,6 +54,7 @@ function applyHeaderIcons(isDark) {
 }
 
 function applyTheme(isDark) {
+  document.documentElement.classList.toggle('dark-theme', isDark);
   document.body.classList.toggle('dark-theme', isDark);
   localStorage.setItem('keepimov-theme', isDark ? 'dark' : 'light');
   applyHeaderIcons(isDark);
@@ -67,6 +68,7 @@ function applyTheme(isDark) {
 }
 
 const isDarkTheme = localStorage.getItem('keepimov-theme') === 'dark';
+document.documentElement.classList.toggle('dark-theme', isDarkTheme);
 document.body.classList.toggle('dark-theme', isDarkTheme);
 applyHeaderIcons(isDarkTheme);
 themeButtons.forEach((button) => {
@@ -87,6 +89,7 @@ async function refreshLineStatuses() {
   const lines = await response.json();
   const cardLabels = { normal: 'Normal', warning: 'Com atraso', critical: 'Paralisada' };
   const pageLabels = { normal: 'Operação normal', warning: 'Com atraso', critical: 'Paralisada' };
+  const overviewLabels = { normal: 'Normal', warning: 'Com atraso', critical: 'Paralisada' };
   const statuses = new Map(lines.map((line) => [String(line.lineNumber), line.status]));
 
   document.querySelectorAll('.line-card').forEach((card) => {
@@ -101,6 +104,21 @@ async function refreshLineStatuses() {
     const dot = card.querySelector('.status-dot');
     if (text) text.textContent = label;
     if (dot) dot.style.backgroundColor = status === 'critical' ? '#dc3545' : status === 'warning' ? '#ffc107' : '#28a745';
+  });
+
+  document.querySelectorAll('.network-status-card .status-row').forEach((row) => {
+    const number = row.dataset.lineNumber ?? row.querySelector('.line-number')?.textContent.trim();
+    const status = statuses.get(number);
+    const label = overviewLabels[status];
+    if (!label) return;
+
+    const statusGroup = row.querySelector('.line-status');
+    const text = statusGroup?.querySelector('.status-text');
+    const dot = statusGroup?.querySelector('.status-dot');
+    if (text) text.textContent = label;
+    if (dot) dot.style.backgroundColor = status === 'critical' ? '#dc3545' : status === 'warning' ? '#ffc107' : '#28a745';
+    statusGroup?.classList.remove('line-status-normal', 'line-status-warning', 'line-status-critical');
+    statusGroup?.classList.add(`line-status-${status}`);
   });
 
   document.querySelectorAll('.home-status-row').forEach((row) => {
@@ -130,10 +148,23 @@ async function refreshLineStatuses() {
   }
 }
 
-if (document.querySelector('.line-card, .line-page-number')) {
+if (document.querySelector('.line-card, .line-page-number, .network-status-card')) {
   refreshLineStatuses().catch((error) => console.error(error));
   window.setInterval(() => refreshLineStatuses().catch((error) => console.error(error)), 30000);
 }
+
+document.querySelectorAll('[data-footer-email-clear]').forEach((button) => {
+  const container = button.closest('.att');
+  const input = container.querySelector('input[type="email"]');
+  const status = container.querySelector('[data-footer-email-status]');
+
+  button.addEventListener('click', () => {
+    input.value = '';
+    status.hidden = false;
+    status.textContent = 'Campo limpo.';
+    input.focus();
+  });
+});
 
 document.querySelectorAll('form.search-box, form.login-search').forEach((form, index) => {
   const input = form.querySelector('input[name="term"]');
@@ -299,7 +330,109 @@ document.querySelectorAll('[data-route-planner]').forEach((form) => {
   const result = document.querySelector('[data-route-result]');
   const submitButton = form.querySelector('[type="submit"]');
 
+  function clearRouteHighlights() {
+    document.querySelectorAll('.network-line-card.is-route-line').forEach((card) => {
+      card.classList.remove('is-route-line');
+      card.style.removeProperty('--route-line-color');
+    });
+    document.querySelectorAll('[data-map-station].is-route-station').forEach((button) => {
+      button.classList.remove('is-route-station', 'is-route-origin', 'is-route-destination');
+      button.removeAttribute('data-route-step');
+      button.style.removeProperty('--route-line-color');
+    });
+  }
+
+  function highlightRoute(route) {
+    const linesByNumber = new Map(route.lines.map((line) => [String(line.lineNumber), line]));
+    const routeStationKeys = new Set(route.segments.flatMap((segment) =>
+      segment.stations.map((station) => `${segment.lineNumber}:${station.id}`)
+    ));
+    const stepNumbers = new Map(route.stations.map((station, index) => [String(station.id), index + 1]));
+
+    document.querySelectorAll('.network-line-card').forEach((card) => {
+      const line = linesByNumber.get(card.dataset.lineNumber);
+      if (!line) return;
+      card.classList.add('is-route-line');
+      if (/^#[\da-f]{6}$/i.test(line.color)) {
+        card.style.setProperty('--route-line-color', line.color);
+      }
+    });
+
+    document.querySelectorAll('[data-map-station]').forEach((button) => {
+      const lineNumber = button.closest('.network-line-card')?.dataset.lineNumber;
+      const stationId = button.dataset.mapStation;
+      if (!routeStationKeys.has(`${lineNumber}:${stationId}`)) return;
+
+      button.classList.add('is-route-station');
+      button.dataset.routeStep = String(stepNumbers.get(stationId));
+      if (String(route.origin.id) === stationId) button.classList.add('is-route-origin');
+      if (String(route.destination.id) === stationId) button.classList.add('is-route-destination');
+      const line = linesByNumber.get(lineNumber);
+      if (/^#[\da-f]{6}$/i.test(line?.color ?? '')) {
+        button.style.setProperty('--route-line-color', line.color);
+      }
+    });
+  }
+
+  function createRouteMap(route) {
+    const routeMap = document.createElement('section');
+    routeMap.className = 'route-result-map';
+    routeMap.setAttribute('aria-label', 'Mapa esquemático do caminho');
+
+    const heading = document.createElement('h4');
+    heading.textContent = 'Caminho no mapa';
+    const note = document.createElement('p');
+    note.className = 'route-map-note';
+    note.textContent = 'Diagrama esquemático da rede ilustrativa.';
+    routeMap.append(heading, note);
+
+    route.segments.forEach((segment, segmentIndex) => {
+      const segmentElement = document.createElement('div');
+      segmentElement.className = 'route-map-segment';
+      if (/^#[\da-f]{6}$/i.test(segment.color)) {
+        segmentElement.style.setProperty('--route-line-color', segment.color);
+      }
+
+      const lineLabel = document.createElement('span');
+      lineLabel.className = 'route-map-line';
+      lineLabel.textContent = `Linha ${segment.lineNumber} - ${segment.name}`;
+
+      const stations = document.createElement('ol');
+      stations.className = 'route-map-stations';
+      segment.stations.forEach((station, stationIndex) => {
+        const stop = document.createElement('li');
+        stop.className = 'route-map-stop';
+        if (segmentIndex === 0 && stationIndex === 0) stop.classList.add('is-origin');
+        if (segmentIndex === route.segments.length - 1 && stationIndex === segment.stations.length - 1) {
+          stop.classList.add('is-destination');
+        }
+
+        const marker = document.createElement('span');
+        marker.className = 'route-map-marker';
+        marker.setAttribute('aria-hidden', 'true');
+        const name = document.createElement('span');
+        name.textContent = station.name;
+        stop.append(marker, name);
+        stations.append(stop);
+      });
+
+      segmentElement.append(lineLabel, stations);
+      routeMap.append(segmentElement);
+
+      if (segmentIndex < route.segments.length - 1) {
+        const transfer = document.createElement('p');
+        transfer.className = 'route-map-transfer';
+        transfer.textContent = `Transferência em ${segment.stations[segment.stations.length - 1].name}`;
+        routeMap.append(transfer);
+      }
+    });
+
+    return routeMap;
+  }
+
   function applyStation(input, station) {
+    clearRouteHighlights();
+    result.replaceChildren();
     const wrapper = input.closest('.station-autocomplete');
     const hidden = wrapper.querySelector('input[type="hidden"]');
     const suggestions = wrapper.querySelector('.station-suggestions');
@@ -320,6 +453,8 @@ document.querySelectorAll('[data-route-planner]').forEach((form) => {
 
     input.addEventListener('input', async () => {
       hidden.value = '';
+      clearRouteHighlights();
+      result.replaceChildren();
       const term = input.value.trim();
       const currentRequest = ++requestNumber;
       if (term.length < 2) {
@@ -383,6 +518,8 @@ document.querySelectorAll('[data-route-planner]').forEach((form) => {
     const secondHidden = second.closest('.station-autocomplete').querySelector('input[type="hidden"]');
     [first.value, second.value] = [second.value, first.value];
     [firstHidden.value, secondHidden.value] = [secondHidden.value, firstHidden.value];
+    clearRouteHighlights();
+    result.replaceChildren();
   });
 
   form.querySelectorAll('[data-clear-station]').forEach((button) => {
@@ -396,6 +533,7 @@ document.querySelectorAll('[data-route-planner]').forEach((form) => {
       suggestions.replaceChildren();
       suggestions.hidden = true;
       input.setAttribute('aria-expanded', 'false');
+      clearRouteHighlights();
       result.replaceChildren();
       input.focus();
     });
@@ -411,6 +549,7 @@ document.querySelectorAll('[data-route-planner]').forEach((form) => {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    clearRouteHighlights();
     const [origin, destination] = inputs.map((input) => input.closest('.station-autocomplete').querySelector('input[type="hidden"]').value);
     if (!origin || !destination) {
       result.textContent = 'Selecione uma estação válida para origem e destino.';
@@ -460,14 +599,9 @@ document.querySelectorAll('[data-route-planner]').forEach((form) => {
         lines.append(badge);
       });
       result.append(lines);
-      const stationList = document.createElement('ol');
-      stationList.className = 'route-station-list';
-      route.stations.forEach((station) => {
-        const item = document.createElement('li');
-        item.textContent = station.name;
-        stationList.append(item);
-      });
-      result.append(stationList);
+      result.append(createRouteMap(route));
+      highlightRoute(route);
+      document.querySelector('.network-map')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (error) {
       console.error(error);
       result.replaceChildren();
@@ -477,6 +611,21 @@ document.querySelectorAll('[data-route-planner]').forEach((form) => {
     } finally {
       submitButton.disabled = false;
     }
+  });
+
+  document.querySelectorAll('[data-route-suggestion]').forEach((button) => {
+    button.addEventListener('click', () => {
+      applyStation(inputs[0], {
+        id: button.dataset.originId,
+        name: button.dataset.originName,
+      });
+      applyStation(inputs[1], {
+        id: button.dataset.destinationId,
+        name: button.dataset.destinationName,
+      });
+      form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      form.requestSubmit();
+    });
   });
 });
 

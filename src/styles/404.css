@@ -11,47 +11,47 @@ body {
         .not-found {
             display: flex;
             flex-direction: column;
-            padding: 40px 0 40px 80px;
+            width: min(100%, 1120px);
+            margin: 0 auto;
+            padding: 24px 16px;
             align-items: center;
-            padding-bottom: 0;
-            
+            gap: 16px;
 
         }
 
         .not-found-image {
             display: flex;
-            width: 900px;
+            width: min(58vw, 600px);
             height: auto;
-            margin-bottom: 140px;
-            margin-right: 250px;
+            margin: 0;
         }
 
         .train-image {
-            transform: translateY(200px);
-            width: 600px;
-            height: 500px;
+            width: min(34vw, 360px);
+            height: auto;
             object-fit: cover;
             object-position: left;
         }
 
         .not-found-title {
             color: #004e98;
-            font-size: 64px;
+            font-size: clamp(32px, 6vw, 64px);
             font-weight: 800;
-            margin-bottom: 40px;
-            margin-right: auto;
+            margin: 0;
+            text-align: center;
         }
 
         .group-notfound {
             display: flex;
-            
+            width: 100%;
             align-items: center;
+            justify-content: center;
+            gap: 12px;
         }
 
         .emerald-line {
-            width: 600px;
+            width: min(100%, 600px);
             height: auto;
-            display: flex;
-            margin-right: auto;
+            display: block;
 
         }
