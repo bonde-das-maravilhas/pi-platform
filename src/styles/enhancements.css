@@ -1410,8 +1410,14 @@ body.dark-theme .comment-error {
 }
 
 .home-page .suggested-card .place-to-place {
-    min-height: 28px;
+    min-height: 0;
     overflow-wrap: anywhere;
+}
+
+.home-page .suggested-card .transfer {
+    margin-top: 4px;
+    margin-bottom: 10px;
+    gap: 6px;
 }
 
 .home-page .suggested-card .line-route-suggested {

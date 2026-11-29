@@ -57,7 +57,6 @@ function sitePageHeader() {
           <input type="search" name="term" placeholder="Para qual linha você quer ir?" aria-label="Buscar linha">
         </form>
         <div class="itens-interact">
-          <a href="/alerts" aria-label="Alertas"><img src="/src/assets/images/sino.svg" alt=""></a>
           <a href="/community" aria-label="Comunidade"><img src="/src/assets/images/megafone.svg" alt=""></a>
           <button class="theme-toggle" type="button" aria-label="Alternar tema"><img src="/src/assets/images/lua.svg" alt=""></button>
           <a href="/perfil" aria-label="Perfil"><img src="/src/assets/images/perfil.svg" alt=""></a>
@@ -1332,7 +1331,6 @@ function postMediaMarkup(attachments = []) {
 
 function postCard(post, user, returnTo = '/community') {
   const situation = SITUATION_LABELS[post.situation] ? post.situation : 'normal';
-  const networkStatus = SITUATION_LABELS[post.networkStatus] ? post.networkStatus : 'normal';
   const lineColor = /^#[\da-f]{6}$/i.test(post.lineColor) ? post.lineColor : '#0053A0';
   const hasLine = Number(post.lineNumber) > 0 && Boolean(post.lineName);
   const media = postMediaMarkup(post.attachments);
@@ -1350,7 +1348,6 @@ function postCard(post, user, returnTo = '/community') {
       </div>
       <p class="post-text">${escapeHtml(post.content)}</p>
       ${media ? `<div class="post-media">${media}</div>` : ''}
-      ${hasLine ? `<p class="affects post-network-status post-status-${networkStatus}" data-official-line-status data-line-number="${Number(post.lineNumber)}">Status oficial: ${escapeHtml(SITUATION_LABELS[networkStatus])}</p>` : ''}
       <div class="like-deslike post-actions">
         ${reactionControls(post, user, returnTo)}
         <a class="comments-link" href="/comentarios?postId=${Number(post.id)}">
@@ -1425,8 +1422,25 @@ export function linePage(line, lines = []) {
   const statusLabels = SITUATION_LABELS;
   const statusIcon = status === 'normal' ? 'verify.svg' : 'alert.svg';
   const stations = Array.isArray(line.stations) ? line.stations : [];
-  const mapContent = lineNumber === 1
-    ? '<img class="line-map-img" src="/src/assets/images/linha-1-azul.png" alt="Mapa das estações da Linha 1 - Azul">'
+  const mapAssets = {
+    1: 'linha-1-azul.png',
+    2: 'linha-2-verde.png',
+    3: 'linha-3-vermelha.png',
+    4: 'linha-4-amarela.png',
+    5: 'linha-5-lilas.png',
+    6: 'linha-6-laranja.png',
+    7: 'linha-7-rubi.png',
+    8: 'linha-8-diamante.png',
+    9: 'linha-9-esmeralda.png',
+    10: 'linha-10-turquesa.png',
+    11: 'linha-11-coral.png',
+    12: 'linha-12-safira.png',
+    13: 'linha-13-jade.png',
+    15: 'linha-15-prata.png',
+    17: 'linha-17-ouro.png',
+  };
+  const mapContent = mapAssets[lineNumber]
+    ? `<img class="line-map-img" src="/src/assets/images/${mapAssets[lineNumber]}" alt="Mapa da Linha ${lineNumber} - ${escapeHtml(line.line)}">`
     : `<p class="line-empty-state">O mapa da Linha ${lineNumber} ainda não está disponível.</p>`;
   const stationItems = stations.length
     ? stations.map((station, index) => `<li class="integration-item">
@@ -1436,15 +1450,63 @@ export function linePage(line, lines = []) {
       </li>`).join('')
     : '<li class="line-empty-state">Estações ainda não cadastradas para esta linha.</li>';
 
+  const routeMetrics = {
+    1: { distance: 20.2, minutes: 44 },
+    2: { distance: 14.7, minutes: 26.5, duration: '~25 a 28 minutos', speed: '~31 a 33 km/h' },
+    3: { distance: 22, minutes: 51 },
+    4: { distance: 12.8, minutes: 20 },
+    5: { distance: 20, minutes: 32 },
+    6: { distance: 5.2, minutes: 20, extension: '~5,2 km (trecho atual)' },
+    7: { distance: 56.8, minutes: 64 },
+    8: { distance: 41.6, minutes: 61 },
+    9: { distance: 37.3, minutes: 36 },
+    10: { distance: 40, minutes: 61 },
+    11: { distance: 50.6, minutes: 58 },
+    12: { distance: 38.82, minutes: 54 },
+    13: { distance: 12.2, minutes: 13 },
+    15: { distance: 14.6, minutes: 34 },
+    17: { distance: 6.7, minutes: 21 },
+  };
+  const lineDescriptions = {
+    1: 'Liga Jabaquara a Tucuruvi, passando pelo centro de São Paulo. São 23 estações.',
+    2: 'Corta o coração financeiro da capital passando por baixo da Avenida Paulista. Tem 14 estações e conecta a Vila Prudente à Vila Madalena.',
+    3: 'Liga Corinthians-Itaquera a Palmeiras-Barra Funda, com 18 estações.',
+    4: 'Liga Luz a Vila Sônia, com 11 estações.',
+    5: 'Liga Capão Redondo a Chácara Klabin, com 17 estações.',
+    6: 'Trecho atualmente em operação assistida entre João Paulo I e Perdizes, com seis estações.',
+    7: 'Liga Palmeiras-Barra Funda a Jundiaí, com 17 estações.',
+    8: 'Liga Júlio Prestes a Amador Bueno, com 23 estações.',
+    9: 'Liga Osasco a Varginha, com 21 estações.',
+    10: 'Liga Palmeiras-Barra Funda a Rio Grande da Serra, com 15 estações.',
+    11: 'Liga Palmeiras-Barra Funda a Estudantes, com 17 estações.',
+    12: 'Liga Brás a Calmon Viana, com 13 estações.',
+    13: 'Liga Engenheiro Goulart ao Aeroporto de Guarulhos, com três estações.',
+    15: 'Liga Vila Prudente a Jardim Colonial, com 11 estações.',
+    17: 'Liga Morumbi a Congonhas e Washington Luís, com oito estações.',
+  };
+  const route = routeMetrics[lineNumber];
+  const lineInfo = route
+    ? {
+        description: lineDescriptions[lineNumber] ?? `Linha ${lineNumber} - ${line.line}.`,
+        extension: route.extension ?? `${route.distance.toLocaleString('pt-BR')} km`,
+        duration: route.duration ?? `~${route.minutes} minutos`,
+        speed: route.speed ?? `~${(route.distance * 60 / route.minutes).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km/h`,
+      }
+    : {
+        description: `Informações detalhadas da Linha ${lineNumber} ainda não estão disponíveis.`,
+        extension: 'Não informada',
+        duration: 'Não informado',
+        speed: 'Não informada',
+      };
   return layout(`Linha ${lineNumber} - ${line.line}`, `
     ${sitePageHeader()}
     ${lineRail(lines)}
     <main class="line-page-main">
-      <h1><span class="line-page-number" style="background-color:${color}">${lineNumber}</span> Bem-vindo à Linha ${lineNumber} – ${escapeHtml(line.line)}!</h1>
+      <h1><span class="line-page-number" style="background-color:${color}">${lineNumber}</span><span style="color:${color}">Bem-vindo à Linha ${lineNumber} – ${escapeHtml(line.line)}!</span></h1>
 
       <section class="line-page-card">
         <div class="section-title">
-          <img src="/src/assets/images/clock.svg" alt="">
+          <img src="/src/assets/images/real-time-situation.svg" alt="">
           <h2>Situação em tempo real</h2>
         </div>
         <div class="status-grid">
@@ -1463,7 +1525,7 @@ export function linePage(line, lines = []) {
             </div>
           </div>
           <div class="status-item">
-            <img src="/src/assets/images/clock.svg" alt="">
+            <img src="/src/assets/images/line-time.svg" alt="">
             <div class="status-text-group">
               <span class="status-label">Atrasos</span>
               <strong class="status-value">${status === 'warning' ? 'Com atraso' : status === 'critical' ? 'Linha paralisada' : 'Sem alertas oficiais'}</strong>
@@ -1489,17 +1551,22 @@ export function linePage(line, lines = []) {
               <img src="/src/assets/images/train.svg" alt="">
               <h2>Informações da linha</h2>
             </div>
-            <p class="line-description">Acompanhe o status oficial e os relatos recentes da Linha ${lineNumber} - ${escapeHtml(line.line)}.</p>
+            <p class="line-description"><strong>Linha ${lineNumber} - ${escapeHtml(line.line)}:</strong> ${escapeHtml(lineInfo.description)}</p>
             <div class="metrics-list">
               <div class="metric-item">
-                <img src="/src/assets/images/route.svg" alt="">
-                <div class="metric-text"><span class="metric-label">Estações cadastradas</span><strong class="metric-value">${stations.length}</strong></div>
+                <img src="/src/assets/images/line-route.svg" alt="">
+                <div class="metric-text"><span class="metric-label">Extensão</span><strong class="metric-value">${escapeHtml(lineInfo.extension)}</strong></div>
               </div>
               <div class="metric-item">
-                <img src="/src/assets/images/${statusIcon}" alt="">
-                <div class="metric-text"><span class="metric-label">Status oficial</span><strong class="metric-value">${escapeHtml(statusLabels[status])}</strong></div>
+                <img src="/src/assets/images/line-time.svg" alt="">
+                <div class="metric-text"><span class="metric-label">Tempo de percurso</span><strong class="metric-value">${escapeHtml(lineInfo.duration)}</strong></div>
+              </div>
+              <div class="metric-item">
+                <img src="/src/assets/images/line-speed.svg" alt="">
+                <div class="metric-text"><span class="metric-label">Velocidade média</span><strong class="metric-value">${escapeHtml(lineInfo.speed)}</strong></div>
               </div>
             </div>
+            <p class="line-info-note">Percurso de ponta a ponta; velocidade média calculada a partir da extensão e do tempo estimado.</p>
           </section>
           <section class="line-page-card">
             <div class="section-title">
@@ -1516,9 +1583,21 @@ export function linePage(line, lines = []) {
               <h2>Informações úteis</h2>
             </div>
             <div class="useful-grid">
-              <a class="useful-item" href="/map"><img src="/src/assets/images/route.svg" alt=""><h3>Mapa</h3><p>Consulte as linhas e estações cadastradas.</p></a>
-              <a class="useful-item" href="/alerts"><img src="/src/assets/images/alert.svg" alt=""><h3>Alertas</h3><p>Acompanhe os avisos oficiais da rede.</p></a>
-              <a class="useful-item" href="/community"><img src="/src/assets/images/community.svg" alt=""><h3>Comunidade</h3><p>Veja os relatos recentes de passageiros.</p></a>
+              <div class="useful-item">
+                <img src="/src/assets/images/useful-accessibility.svg" alt="">
+                <h3>Acessibilidade</h3>
+                <p>Elevadores, rampas e banheiros adaptados em diversas estações</p>
+              </div>
+              <div class="useful-item">
+                <img src="/src/assets/images/useful-clock.svg" alt="">
+                <h3>Horários</h3>
+                <p>Funcionamento diário das 4h40 às 00h.</p>
+              </div>
+              <div class="useful-item">
+                <img src="/src/assets/images/useful-money.svg" alt="">
+                <h3>Valor da Passagem</h3>
+                <p><strong>R$ 5,40</strong> (aproximação pelo Bilhete Único)</p>
+              </div>
             </div>
           </section>
         </div>

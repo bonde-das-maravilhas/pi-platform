@@ -59,7 +59,7 @@ header {
 .search-box {
     display: flex;
     width: 100%;
-    max-width: 500px;
+    max-width: 560px;
     height: 41px;
     align-items: center;
     gap: 14px;
@@ -75,6 +75,8 @@ header {
     }
 
     input {
+        flex: 1;
+        min-width: 0;
         background: transparent;
         font-size: 12px;
         font-weight: 700;
@@ -104,6 +106,13 @@ header {
     width: 100%;
     white-space: nowrap;
     position: relative;
+    cursor: grab;
+    touch-action: pan-y;
+}
+
+.lines-container.is-dragging {
+    cursor: grabbing;
+    user-select: none;
 }
 
 .lines-track {
@@ -175,11 +184,11 @@ header {
 
 @keyframes scrollLines {
     0% {
-        transform: translateX(0);
+        transform: translateX(var(--manual-drag-offset, 0px));
     }
 
     100% {
-        transform: translateX(calc(-40% - 8px));
+        transform: translateX(calc(var(--manual-drag-offset, 0px) - 40% - 8px));
     }
 }
 

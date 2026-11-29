@@ -22,6 +22,54 @@ document.querySelectorAll('.dynamic-lines .lines-track').forEach((track) => {
   track.replaceChildren(primaryGroup, duplicateGroup);
 });
 
+document.querySelectorAll('.dynamic-lines .lines-container').forEach((container) => {
+  const track = container.querySelector('.lines-track');
+  if (!track) return;
+
+  let pointerId = null;
+  let startX = 0;
+  let startOffset = 0;
+  let moved = false;
+  let suppressClick = false;
+
+  container.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    pointerId = event.pointerId;
+    startX = event.clientX;
+    startOffset = Number.parseFloat(getComputedStyle(track).getPropertyValue('--manual-drag-offset')) || 0;
+    moved = false;
+    container.classList.add('is-dragging');
+  });
+
+  document.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== pointerId) return;
+    const delta = event.clientX - startX;
+    if (!moved && Math.abs(delta) < 4) return;
+    moved = true;
+    event.preventDefault();
+    track.style.setProperty('--manual-drag-offset', `${startOffset + delta}px`);
+  }, { passive: false });
+
+  const finishDrag = (event) => {
+    if (event.pointerId !== pointerId) return;
+    pointerId = null;
+    container.classList.remove('is-dragging');
+    if (moved) {
+      suppressClick = true;
+      window.setTimeout(() => { suppressClick = false; }, 0);
+    }
+  };
+
+  document.addEventListener('pointerup', finishDrag);
+  document.addEventListener('pointercancel', finishDrag);
+  container.addEventListener('click', (event) => {
+    if (!suppressClick) return;
+    event.preventDefault();
+    event.stopPropagation();
+    suppressClick = false;
+  }, true);
+});
+
 document.querySelectorAll('button').forEach((button) => {
   if (button.querySelector('img[src*="lua.svg"]') && !button.classList.contains('theme-toggle')) {
     button.classList.add('theme-toggle');
