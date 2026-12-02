@@ -1,5 +1,4 @@
 import * as userModel from '../models/user-model.js';
-import * as lineModel from '../models/line-model.js';
 import * as sessionModel from '../models/session-model.js';
 import { validateLogin, validateRegistration } from '../validators/auth-validator.js';
 import { loginPage, registerPage } from '../views/view.js';
@@ -15,14 +14,12 @@ function safeNext(next) {
   return next && next.startsWith('/') && !next.startsWith('//') ? next : '/perfil';
 }
 
-async function showLoginPage(response, { next, error } = {}) {
-  const lines = await lineModel.findAllWithStatus();
-  return sendHtml(response, error ? 400 : 200, loginPage({ lines, next, error }));
+async function showLoginPage(response, { next, error, email = '' } = {}) {
+  return sendHtml(response, error ? 400 : 200, loginPage({ next, error, email }));
 }
 
-async function showRegisterPage(response, { error, status = 200 } = {}) {
-  const lines = await lineModel.findAllWithStatus();
-  return sendHtml(response, status, registerPage({ lines, error }));
+async function showRegisterPage(response, { error, status = 200, values = {} } = {}) {
+  return sendHtml(response, status, registerPage({ error, values }));
 }
 
 export async function showLogin({ response, query, user }) {
@@ -45,6 +42,11 @@ export async function showRegister({ response, user }) {
 
 export async function register({ request, response }) {
   const form = await readFormBody(request);
+  const values = {
+    name: form.get('nome'),
+    email: form.get('email'),
+    confirmEmail: form.get('confirmar-email'),
+  };
   const { error, value } = validateRegistration({
     name: form.get('nome'),
     email: form.get('email'),
@@ -54,7 +56,7 @@ export async function register({ request, response }) {
   });
 
   if (error) {
-    return showRegisterPage(response, { status: 400, error });
+    return showRegisterPage(response, { status: 400, error, values });
   }
 
   try {
@@ -78,6 +80,7 @@ export async function register({ request, response }) {
       return showRegisterPage(response, {
         status: 409,
         error: 'Este email já está cadastrado',
+        values,
       });
     }
 
@@ -94,7 +97,7 @@ export async function login({ request, response, query }) {
   });
 
   if (error) {
-    return showLoginPage(response, { next, error });
+    return showLoginPage(response, { next, error, email: form.get('email') });
   }
 
   const credentials = await userModel.findCredentialsByEmail(value.email);
@@ -106,8 +109,8 @@ export async function login({ request, response, query }) {
       response,
       401,
       loginPage({
-        lines: await lineModel.findAllWithStatus(),
         next,
+        email: value.email,
         error: 'Email ou senha inválidos',
       })
     );

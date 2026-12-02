@@ -12,10 +12,13 @@ import {
   profileRoutesPage,
   termsPage,
 } from '../views/view.js';
-import { sendHtml } from '../utils/http.js';
+import { readFormBody, sendHtml, sendRedirect } from '../utils/http.js';
 import * as lineModel from '../models/line-model.js';
 import * as postModel from '../models/post-model.js';
 import * as networkModel from '../models/network-model.js';
+import * as userModel from '../models/user-model.js';
+import * as savedRouteModel from '../models/saved-route-model.js';
+import { parseId } from '../utils/parse-id.js';
 
 export async function home({ response, user, query }) {
   const [lines, posts, network] = await Promise.all([
@@ -26,26 +29,51 @@ export async function home({ response, user, query }) {
   return sendHtml(response, 200, homePage({ lines, posts, network, user, message: query.get('msg') }));
 }
 
-export async function map({ response }) {
+export async function map({ response, user }) {
   const network = await networkModel.findNetwork();
-  return sendHtml(response, 200, mapPage(network));
+  return sendHtml(response, 200, mapPage(network, user));
 }
 
-export function profile({ response, user }) {
-  return sendHtml(response, 200, profilePage(user));
+export async function profile({ response, user, query }) {
+  const [lines, stats] = await Promise.all([
+    lineModel.findAllWithStatus(),
+    user ? userModel.findProfileStats(user.id) : Promise.resolve({}),
+  ]);
+  return sendHtml(response, 200, profilePage(user, lines, stats, query.get('msg')));
+}
+
+export async function updateProfile({ request, response, user }) {
+  const form = await readFormBody(request);
+  const bio = String(form.get('bio') ?? '').trim();
+  if (bio.length > 250) {
+    return sendRedirect(response, '/perfil?msg=profile-invalid');
+  }
+  await userModel.updateBio(user.id, bio);
+  return sendRedirect(response, '/perfil?msg=profile-updated');
 }
 
 export async function profilePosts({ response, user }) {
-  const [lines, posts] = await Promise.all([
+  const [lines, posts, stats] = await Promise.all([
     lineModel.findAllWithStatus(),
     user ? postModel.findByUserId(user.id) : Promise.resolve([]),
+    user ? userModel.findProfileStats(user.id) : Promise.resolve({}),
   ]);
-  return sendHtml(response, 200, profilePostsPage(user, lines, posts));
+  return sendHtml(response, 200, profilePostsPage(user, lines, posts, stats));
 }
 
 export async function profileRoutes({ response, user }) {
-  const lines = await lineModel.findAllWithStatus();
-  return sendHtml(response, 200, profileRoutesPage(user, lines));
+  const [lines, stats] = await Promise.all([
+    lineModel.findAllWithStatus(),
+    user ? userModel.findProfileStats(user.id) : Promise.resolve({}),
+  ]);
+  const savedRoutes = user ? await savedRouteModel.findByUserId(user.id) : [];
+  return sendHtml(response, 200, profileRoutesPage(user, lines, stats, savedRoutes));
+}
+
+export async function removeSavedRoute({ response, user, params }) {
+  const id = parseId(params.id);
+  if (id) await savedRouteModel.remove(user.id, id);
+  return sendRedirect(response, '/perfil/rotas');
 }
 
 export async function forgotPassword({ response }) {

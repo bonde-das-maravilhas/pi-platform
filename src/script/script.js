@@ -540,7 +540,7 @@ document.querySelectorAll('[data-route-planner]').forEach((form) => {
           option.type = 'button';
           option.className = 'station-suggestion';
           option.setAttribute('role', 'option');
-          option.textContent = `${station.name} · Linha${station.lineNumbers.length === 1 ? '' : 's'} ${station.lineNumbers.join(', ')}`;
+          option.textContent = `${station.name} · ${station.lineLabels.join(' · ')}`;
           option.addEventListener('click', () => applyStation(input, station));
           suggestions.append(option);
         });
@@ -633,21 +633,36 @@ document.querySelectorAll('[data-route-planner]').forEach((form) => {
         return;
       }
 
-      const summary = document.createElement('p');
-      summary.className = 'route-summary';
-      summary.textContent = `${route.stops} estação(ões) · ${route.transfers} transferência(s)`;
-      result.append(summary);
-      const lines = document.createElement('div');
-      lines.className = 'route-result-lines';
-      route.lines.forEach((line) => {
-        const badge = document.createElement('span');
-        badge.className = `route-line-badge post-status-${line.status}`;
-        badge.textContent = `Linha ${line.lineNumber} - ${line.name}${line.status === 'warning' ? ' (com atraso)' : ''}`;
-        if (/^#[\da-f]{6}$/i.test(line.color)) badge.style.borderColor = line.color;
-        lines.append(badge);
-      });
-      result.append(lines);
       result.append(createRouteMap(route));
+      const saveRoute = document.createElement('button');
+      saveRoute.type = 'button';
+      saveRoute.className = 'save-planned-route';
+      const planner = form.closest('[data-route-save-authenticated]');
+      if (planner?.dataset.routeSaveAuthenticated !== 'true') {
+        saveRoute.textContent = 'Entre para salvar esta rota';
+        saveRoute.addEventListener('click', () => {
+          window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.hash)}`;
+        });
+      } else {
+        saveRoute.textContent = 'Salvar rota';
+        saveRoute.addEventListener('click', async () => {
+          saveRoute.disabled = true;
+          try {
+            const response = await fetch('/network/saved-routes', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+              body: new URLSearchParams({ originId: origin, destinationId: destination }),
+            });
+            const saved = await response.json();
+            if (!response.ok) throw new Error(saved.error || 'Não foi possível salvar a rota.');
+            saveRoute.textContent = 'Rota salva';
+          } catch (error) {
+            saveRoute.textContent = error.message;
+            saveRoute.disabled = false;
+          }
+        });
+      }
+      result.append(saveRoute);
       highlightRoute(route);
       document.querySelector('.network-map')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (error) {

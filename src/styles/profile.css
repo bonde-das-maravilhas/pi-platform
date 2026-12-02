@@ -119,6 +119,11 @@
     }
 }
 
+.painel > .comment-success,
+.painel > .comment-error {
+    margin-bottom: 16px;
+}
+
 .save-routes-tittle {
     display: flex;
     align-items: center;
@@ -210,6 +215,42 @@ body.dark-theme .rotas .route-local-save h3 {
     .info-valor {
         font-size: 14px;
     }
+}
+
+.profile-bio-form {
+    display: grid;
+    width: 100%;
+    gap: 10px;
+}
+
+.perfil-info > section:last-child {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.profile-bio-form textarea {
+    width: 100%;
+    height: 130px;
+    padding: 10px 12px;
+    border: 1px solid #C6DDF8;
+    border-radius: 10px;
+    background: #FFFFFF;
+    color: #231F20;
+    font: inherit;
+    resize: none;
+}
+
+.profile-bio-form textarea:focus-visible {
+    outline: 2px solid #0053A0;
+    outline-offset: 2px;
+}
+
+.profile-bio-form .content-button {
+    justify-self: start;
+}
+
+.profile-logout {
+    margin-top: 16px;
 }
 
 .config {

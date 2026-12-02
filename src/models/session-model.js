@@ -10,7 +10,7 @@ export async function create(userId, tokenHash, days) {
 
 export async function findUserByTokenHash(tokenHash) {
   const [rows] = await pool.query(
-    `SELECT u.id, u.name, u.email, u.role, u.created_at
+    `SELECT u.id, u.name, u.email, u.bio, u.role, u.created_at
      FROM sessions s
      INNER JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND s.expires_at > NOW()`,

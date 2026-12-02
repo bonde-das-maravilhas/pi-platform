@@ -6,6 +6,7 @@ export function toUser(row) {
     id: row.id,
     name: row.name,
     email: row.email,
+    bio: row.bio ?? '',
     role: row.role,
     createdAt: row.created_at,
   };
@@ -28,11 +29,23 @@ export async function findAll({ search, sort }) {
 
 export async function findById(id) {
   const [rows] = await pool.query(
-    'SELECT id, name, email, role, created_at FROM users WHERE id = ?',
+    'SELECT id, name, email, bio, role, created_at FROM users WHERE id = ?',
     [id]
   );
 
   return rows[0] ? toUser(rows[0]) : undefined;
+}
+
+export async function findProfileStats(id) {
+  const [[row]] = await pool.query(
+    `SELECT
+       (SELECT COUNT(*) FROM posts WHERE user_id = ?) AS posts,
+       (SELECT COUNT(*) FROM posts WHERE user_id = ?) +
+       (SELECT COUNT(*) FROM comments WHERE user_id = ?) AS contributions,
+       (SELECT COUNT(*) FROM saved_routes WHERE user_id = ?) AS routes`,
+    [id, id, id, id]
+  );
+  return { posts: Number(row.posts), routes: Number(row.routes), contributions: Number(row.contributions) };
 }
 
 
@@ -71,6 +84,11 @@ export async function updatePassword(id, passwordHash) {
     [passwordHash, id]
   );
 
+  return result.affectedRows > 0;
+}
+
+export async function updateBio(id, bio) {
+  const [result] = await pool.query('UPDATE users SET bio = ? WHERE id = ?', [bio, id]);
   return result.affectedRows > 0;
 }
 

@@ -103,7 +103,7 @@ function publicFooter() {
           </div>
         </div>
         <div class="att">
-          <p class="p-footer">E-mail</p>
+          <p class="p-footer">Receba atualizações</p>
           <div class="email-footer" role="group" aria-label="Campo de e-mail">
             <input type="email" placeholder="Seu email" aria-label="Seu email" autocomplete="email">
             <button type="button" data-footer-email-clear aria-label="Limpar email">
@@ -1084,10 +1084,9 @@ function lineRail(lines) {
   </section>`;
 }
 
-function routePlannerMarkup() {
-  return `<section id="route-planner" class="route-planner route-planner-live" aria-labelledby="route-planner-title">
+function routePlannerMarkup(user) {
+  return `<section id="route-planner" class="route-planner route-planner-live" aria-labelledby="route-planner-title" data-route-save-authenticated="${user ? 'true' : 'false'}">
     <div class="route-title"><img src="/src/assets/images/train.svg" alt=""><h3 id="route-planner-title">Planeje sua rota</h3></div>
-    <p class="network-simulation-notice" role="note">Demonstração: nomes de estações reais, mas conexões e trajetos ilustrativos; não use como informação operacional.</p>
     <form class="route" data-route-planner>
       <div class="route-field">
         <label class="field-label" for="origin"><img src="/src/assets/images/pin-blue.svg" alt="">De</label>
@@ -1184,7 +1183,7 @@ function routeSuggestionsMarkup(network = { lines: [] }) {
     .some((line) => (line.stations?.length ?? 0) > 1);
   const suggestions = (network.lines ?? [])
     .filter((line) => line.status !== 'critical' && (line.stations?.length ?? 0) > 1)
-    .slice(0, 3);
+    .slice(3, 6);
 
   const cards = suggestions.map((line) => {
     const origin = line.stations[0];
@@ -1298,7 +1297,10 @@ function postComposer({ lines = [], user, returnTo = '/community' } = {}) {
 
 function reactionControls(post, user, returnTo) {
   if (!user) {
-    return `<p class="comment-login-note"><a href="/login">Entre</a> para reagir. Curtidas: ${Number(post.likes) || 0} · Não curtidas: ${Number(post.dislikes) || 0}</p>`;
+    return `<div class="guest-reaction-controls">
+      <p class="comment-login-note"><a href="/login">Entre&nbsp;para&nbsp;reagir</a></p>
+      <p class="guest-reaction-counts"><span>Curtidas: ${Number(post.likes) || 0}</span><span>Não curtidas: ${Number(post.dislikes) || 0}</span></p>
+    </div>`;
   }
 
   return `<form class="post-reactions" action="/posts/${Number(post.id)}/reaction" method="POST" data-reaction-form data-post-id="${Number(post.id)}">
@@ -1369,17 +1371,17 @@ function statusCards(lines) {
   return alerts.map((line) => {
     const status = line.status;
     const color = /^#[\da-f]{6}$/i.test(line.color) ? line.color : '#0053A0';
-    return `<article class="card-alert">
+    return `<a class="card-alert alert-line-link" href="/line?number=${Number(line.lineNumber)}">
       <div class="top-card-alert">
-        <a class="line-title" href="/line?number=${Number(line.lineNumber)}">
+        <span class="line-title">
           <span class="line-number" style="background-color:${color}">${Number(line.lineNumber)}</span>
           <span class="line">${escapeHtml(line.line)}</span>
-        </a>
+        </span>
         <span class="signaling post-status-${status}" data-official-line-status data-line-number="${Number(line.lineNumber)}">Status oficial: ${escapeHtml(SITUATION_LABELS[status])}</span>
       </div>
       <p class="post-text">A linha está ${escapeHtml(SITUATION_LABELS[status].toLowerCase())}.</p>
-      <p class="affects"><a href="/line?number=${Number(line.lineNumber)}">Ver detalhes da linha</a></p>
-    </article>`;
+      <p class="affects">Ver detalhes da linha</p>
+    </a>`;
   }).join('');
 }
 
@@ -1391,7 +1393,7 @@ export function homePage({ lines = [], posts = [], network = { lines: [], statio
       <section class="main-left">
           ${messageBanner(message)}
           ${homeNetworkMap(network)}
-          ${routePlannerMarkup()}
+          ${routePlannerMarkup(user)}
           ${routeSuggestionsMarkup(network)}
           ${postComposer({ lines, user, returnTo: '/' })}
       </section>
@@ -1442,13 +1444,23 @@ export function linePage(line, lines = []) {
   const mapContent = mapAssets[lineNumber]
     ? `<img class="line-map-img" src="/src/assets/images/${mapAssets[lineNumber]}" alt="Mapa da Linha ${lineNumber} - ${escapeHtml(line.line)}">`
     : `<p class="line-empty-state">O mapa da Linha ${lineNumber} ainda não está disponível.</p>`;
-  const stationItems = stations.length
-    ? stations.map((station, index) => `<li class="integration-item">
-        <span class="line-number" style="background-color:${color}">${lineNumber}</span>
+  const interchangeLinesByStation = {
+    'Sé': [1, 3],
+    'Luz': [1, 4, 7, 11, 13],
+    'República': [3, 4],
+  };
+  const interchangeStations = stations.filter((station) => station.isInterchange);
+  const stationItems = interchangeStations.length
+    ? interchangeStations.map((station) => {
+      const connectedLine = interchangeLinesByStation[station.name]?.find((number) => number !== lineNumber);
+      const connectedColor = lines.find((item) => Number(item.lineNumber) === connectedLine)?.color || color;
+      return `<li class="integration-item">
+        <span class="line-number" style="background-color:${connectedColor}">${connectedLine || lineNumber}</span>
         <strong>${escapeHtml(station.name)}</strong>
-        <span class="integration-line">Estação ${index + 1}</span>
-      </li>`).join('')
-    : '<li class="line-empty-state">Estações ainda não cadastradas para esta linha.</li>';
+        <span class="integration-line">Integração</span>
+      </li>`;
+    }).join('')
+    : '<li class="line-empty-state">Esta linha não possui estações de integração cadastradas.</li>';
 
   const routeMetrics = {
     1: { distance: 20.2, minutes: 44 },
@@ -1498,6 +1510,26 @@ export function linePage(line, lines = []) {
         duration: 'Não informado',
         speed: 'Não informada',
       };
+  const serviceHours = {
+    1: 'Todos os dias, das 4h40 à 0h', 2: 'Todos os dias, das 4h40 à 0h',
+    3: 'Todos os dias, das 4h40 à 0h', 4: 'Todos os dias, das 4h40 à 0h',
+    5: 'Todos os dias, das 4h40 à 0h', 6: 'Consulte os horários da LinhaUni',
+    7: 'Todos os dias, das 4h à 0h', 8: 'Todos os dias, das 4h à 0h',
+    9: 'Todos os dias, das 4h à 0h', 10: 'Todos os dias, das 4h à 0h',
+    11: 'Todos os dias, das 4h à 0h', 12: 'Todos os dias, das 4h à 0h',
+    13: 'Todos os dias, das 4h à 0h', 15: 'Todos os dias, das 4h40 à 0h',
+    17: 'De segunda a sábado, das 6h às 22h',
+  }[lineNumber] ?? 'Consulte os horários da operadora';
+  const fare = lineNumber === 17
+    ? 'Gratuita'
+    : lineNumber === 6
+      ? 'Viagens gratuitas'
+      : 'R$ 5,40 por viagem';
+  const fareNote = lineNumber === 17
+    ? 'em operação transitória'
+    : lineNumber === 6
+      ? 'integrações com outras linhas são tarifadas'
+      : 'tarifa unitária da rede';
   return layout(`Linha ${lineNumber} - ${line.line}`, `
     ${sitePageHeader()}
     ${lineRail(lines)}
@@ -1542,7 +1574,6 @@ export function linePage(line, lines = []) {
               <h2>Mapa da linha</h2>
             </div>
           ${mapContent}
-            ${stations.length ? `<ol class="line-station-list">${stations.map((station) => `<li>${escapeHtml(station.name)}</li>`).join('')}</ol>` : ''}
           </section>
         </div>
         <div class="line-col-right">
@@ -1571,7 +1602,7 @@ export function linePage(line, lines = []) {
           <section class="line-page-card">
             <div class="section-title">
               <img src="/src/assets/images/transfer.svg" alt="">
-              <h2>Estações atendidas</h2>
+              <h2>Estações de integração</h2>
             </div>
             <div class="integrations-grid">
               <ul class="integrations-column">${stationItems}</ul>
@@ -1591,12 +1622,12 @@ export function linePage(line, lines = []) {
               <div class="useful-item">
                 <img src="/src/assets/images/useful-clock.svg" alt="">
                 <h3>Horários</h3>
-                <p>Funcionamento diário das 4h40 às 00h.</p>
+                <p>${escapeHtml(serviceHours)}.</p>
               </div>
               <div class="useful-item">
                 <img src="/src/assets/images/useful-money.svg" alt="">
                 <h3>Valor da Passagem</h3>
-                <p><strong>R$ 5,40</strong> (aproximação pelo Bilhete Único)</p>
+                <p><strong>${escapeHtml(fare)}</strong> (${escapeHtml(fareNote)})</p>
               </div>
             </div>
           </section>
@@ -2104,395 +2135,27 @@ export function commentDetailPage({ post, comments = [], lines = [], user, error
   `);
 }
 
-function profileSummary(user) {
+function profileSummary(user, stats = {}) {
   const name = escapeHtml(user ? user.name : 'Visitante');
   return `<section class="perfil-topo">
     <div class="avatar"><img src="/src/assets/images/perfil.svg" alt=""></div>
     <div class="boas-vindas"><p>Bem-vindo,</p><h1>${name}</h1></div>
     <ul class="numeros">
-      <li><img src="/src/assets/images/verify.svg" alt=""><strong>—</strong>Posts confirmados</li>
-      <li><img src="/src/assets/images/bookmark.svg" alt=""><strong>—</strong>Rotas salvas</li>
-      <li><img src="/src/assets/images/community.svg" alt=""><strong>—</strong>Comunidade</li>
+      <li><img src="/src/assets/images/verify.svg" alt=""><strong>${Number(stats.posts) || 0}</strong>Posts publicados</li>
+      <li><img src="/src/assets/images/bookmark.svg" alt=""><strong>${Number(stats.routes) || 0}</strong>Rotas salvas</li>
+      <li><img src="/src/assets/images/community.svg" alt=""><strong>${Number(stats.contributions) || 0}</strong>Contribuições</li>
     </ul>
   </section>`;
 }
 
-export function profilePage(user) {
+export function profilePage(user, lines = [], stats = {}, message = '') {
   const profileName = escapeHtml(user ? user.name : 'Visitante');
   const profileEmail = user ? escapeHtml(user.email) : '';
   return layout('Perfil', `
-    <header>
-         <section class="top-itens">
-            <a href="/" class="header-brand">
-                <img src="/src/assets/images/Icon.svg" alt="logo image">
-                <div class="header-brand-text">
-                    <h1>KeepiMov</h1>
-                    <p>O metrô de SP com você!</p>
-                </div>
-            </a>
-
-            <form class="search-box" action="/lines/search" method="GET">
-                <img src="/src/assets/images/lupa-azul.svg" alt="lupa azul icon">
-                <input type="text" name="term" placeholder="Para qual linha você quer ir?">
-            </form>
-
-            <div class="itens-interact">
-                <a href="">
-                    <img src="/src/assets/images/sino.svg" alt="sino icon">
-                </a>
-                <a href="">
-                    <img src="/src/assets/images/megafone.svg" alt="megfone icon">
-                </a>
-                <button type="button">
-                    <img src="/src/assets/images/lua.svg" alt="lua icon">
-                </button>
-                <a href="/perfil">
-                    <img src="/src/assets/images/perfil.svg" alt="perfil image">
-                </a>
-            </div>
-        </section>
-
-        <section class="lines">
-            <div class="lines-container">
-                <div class="lines-track">
-
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #004B87;">1</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 1 - Azul</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #008060;">2</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 2 - Verde</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #EE3E33;">3</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 3 - Vermelha</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #ffc107;"></span>
-                                <span class="status-text">Velocidade Reduzida</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #FFDE00; color: #231F20;">4</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 4 - Amarela</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #7A3FA3;">5</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 5 - Lilás</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #dc3545;"></span>
-                                <span class="status-text">Paralisada</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #F7931E;">6</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 6 - Laranja</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #9A145C;">7</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 7 - Rubi</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #9C9E9F;">8</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 8 - Diamante</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #00A9A5;">9</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 9 - Esmeralda</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #007681;">10</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 10 - Turquesa</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #F37032;">11</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 11 - Coral</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #0B3A70;">12</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 12 - Safira</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #00A859;">13</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 13 - Jade</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #7D8285;">15</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 15 - Prata</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #9D8A4E;">17</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 17 - Ouro</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #004B87;">1</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 1 - Azul</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #008060;">2</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 2 - Verde</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #EE3E33;">3</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 3 - Vermelha</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #ffc107;"></span>
-                                <span class="status-text">Velocidade Reduzida</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #FFDE00; color: #231F20;">4</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 4 - Amarela</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #7A3FA3;">5</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 5 - Lilás</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #dc3545;"></span>
-                                <span class="status-text">Paralisada</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #F7931E;">6</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 6 - Laranja</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #9A145C;">7</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 7 - Rubi</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #9C9E9F;">8</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 8 - Diamante</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #00A9A5;">9</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 9 - Esmeralda</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #007681;">10</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 10 - Turquesa</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #F37032;">11</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 11 - Coral</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #0B3A70;">12</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 12 - Safira</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #00A859;">13</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 13 - Jade</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #7D8285;">15</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 15 - Prata</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #9D8A4E;">17</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 17 - Ouro</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-                </div>
-            </div>
-        </section>
-    </header>
-
+    ${sitePageHeader()}
+    ${lineRail(lines)}
     <main class="perfil">
-      ${profileSummary(user)}
+      ${profileSummary(user, stats)}
       ${user ? '' : '<p class="profile-login-note">Faça <a href="/login">login</a> para acessar suas informações pessoais.</p>'}
       <section class="perfil-card">
         <nav class="abas" aria-label="Seções do perfil">
@@ -2501,16 +2164,21 @@ export function profilePage(user) {
           <a class="aba" href="/perfil/posts">Post</a>
         </nav>
         <section class="painel">
+          ${message === 'profile-updated' ? '<p class="comment-success" role="status">Informações atualizadas.</p>' : ''}
+          ${message === 'profile-invalid' ? '<p class="comment-error" role="alert">O campo Sobre mim aceita até 250 caracteres.</p>' : ''}
           <div class="perfil-info">
           <section>
             <h2>Informações</h2>
-            <div class="info-item"><p class="info-rotulo">Localização</p><p class="info-valor">Não informada</p></div>
             <div class="info-item"><p class="info-rotulo">Membro desde</p><p class="info-valor">${user?.createdAt ? escapeHtml(new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date(user.createdAt))) : 'Não informado'}</p></div>
             <div class="info-item"><p class="info-rotulo">Email</p><p class="info-valor">${profileEmail || 'Entre para ver suas informações'}</p></div>
           </section>
           <section>
             <h2>Sobre mim</h2>
-            <p>Este espaço reúne suas informações e atividades na comunidade KeepiMov.</p>
+            <form class="profile-bio-form" method="POST" action="/perfil/sobre">
+              <label class="visually-hidden" for="profile-bio">Sobre mim</label>
+              <textarea id="profile-bio" name="bio" maxlength="250" placeholder="Escreva um pouco sobre você">${escapeHtml(user?.bio)}</textarea>
+              <button class="content-button" type="submit">Salvar</button>
+            </form>
           </section>
           </div>
           ${user ? '<form class="profile-logout" method="POST" action="/logout"><button class="content-button" type="submit">Sair da conta</button></form>' : ''}
@@ -2520,13 +2188,13 @@ export function profilePage(user) {
     `);
 }
 
-export function profilePostsPage(user, lines = [], posts = []) {
+export function profilePostsPage(user, lines = [], posts = [], stats = {}) {
   const postCards = posts.map((post) => postCard(post, user, '/perfil/posts')).join('');
   return layout('Perfil', `
     ${sitePageHeader()}
     ${lineRail(lines)}
     <main class="perfil">
-      ${profileSummary(user)}
+      ${profileSummary(user, stats)}
       <section class="perfil-card">
         <nav class="abas" aria-label="Seções do perfil">
           <a class="aba" href="/perfil">Perfil</a>
@@ -2547,42 +2215,22 @@ export function profilePostsPage(user, lines = [], posts = []) {
           </div>
         </section>
       </section>
-      <aside class="profile-alerts">
-          <div class="alert">
-            <div class="alert-top-itens">
-              <div class="alert-title"><img src="/src/assets/images/alert.svg" alt=""><h3>Alertas recentes</h3></div>
-              <a href="/alerts">Ver todos</a>
-            </div>
-            ${statusCards(lines)}
-          </div>
-      </aside>
     </main>
   `);
 }
 
-export function profileRoutesPage(user, lines = []) {
-  const routes = ['Casa → Trabalho', 'Casa → Centro', 'Casa → Estudos'];
-  const routeCards = routes.map((route) => `
-    <article class="suggested-card profile-route-card">
-      <div class="route-local-save"><h3>${route}</h3><img src="/src/assets/images/bookmark.svg" alt=""></div>
-      <div class="line-route-suggested">
-        <span class="line-number" style="background-color:#004B87">1</span>
-        <img src="/src/assets/images/arrow-black.svg" alt="">
-        <span class="line-number three">3</span>
-      </div>
-      <div class="route-details">
-        <div class="transfer"><img src="/src/assets/images/transfer.svg" alt=""><p>1 transferência</p></div>
-        <div class="transfer"><img src="/src/assets/images/clock.svg" alt=""><p>30 min</p></div>
-      </div>
-      <a class="route-button-seggested" href="/map">Ver rota <img src="/src/assets/images/vector.svg" alt=""></a>
-    </article>
-  `).join('');
+export function profileRoutesPage(user, lines = [], stats = {}, savedRoutes = []) {
+  const routeCards = savedRoutes.map((route) => `<article class="saved-route-card">
+    <div><strong>${escapeHtml(route.origin_name)} → ${escapeHtml(route.destination_name)}</strong>
+      <p>${escapeHtml(new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(route.created_at)))}</p></div>
+    <form method="POST" action="/perfil/rotas/${Number(route.id)}/remover"><button class="content-button" type="submit">Remover</button></form>
+  </article>`).join('');
 
   return layout('Perfil', `
     ${sitePageHeader()}
     ${lineRail(lines)}
     <main class="perfil">
-      ${profileSummary(user)}
+      ${profileSummary(user, stats)}
       <section class="perfil-card">
         <nav class="abas" aria-label="Seções do perfil">
           <a class="aba" href="/perfil">Perfil</a>
@@ -2594,8 +2242,7 @@ export function profileRoutesPage(user, lines = []) {
             <img src="/src/assets/images/bookmark.svg" alt="">
             <h2>Rotas salvas</h2>
           </div>
-          <p class="profile-demo-note">Exemplos visuais; o salvamento de rotas ainda não está integrado.</p>
-          <div class="rotas">${routeCards}</div>
+          <div class="saved-routes-list">${routeCards || '<p class="comment-empty-state">Você ainda não tem rotas salvas.</p>'}</div>
         </section>
       </section>
     </main>
@@ -2749,7 +2396,7 @@ export function aboutPage() {
   `);
 }
 
-export function mapPage(network = { lines: [], stations: [] }) {
+export function mapPage(network = { lines: [], stations: [] }, user) {
   const lines = network.lines ?? [];
   const lineTracks = lines.map((line) => {
     const color = /^#[\da-f]{6}$/i.test(line.color) ? line.color : '#0053A0';
@@ -2772,8 +2419,8 @@ export function mapPage(network = { lines: [], stations: [] }) {
   return layout('Mapa', `
     ${sitePageHeader()}
     <main class="content-page">
-      <section class="content-heading"><p class="content-eyebrow">Rede de transporte</p><h1>Mapa das linhas</h1><p>Diagrama demonstrativo com nomes de estações reais e conexões ilustrativas. Clique em uma estação para adicioná-la ao planejador.</p></section>
-      ${routePlannerMarkup()}
+      <section class="content-heading"><p class="content-eyebrow">Rede de transporte</p><h1>Mapa das linhas</h1></section>
+      ${routePlannerMarkup(user)}
       <section class="network-map" aria-label="Diagrama da rede">
         ${lineTracks || '<p class="comment-empty-state">Nenhuma linha cadastrada.</p>'}
         ${network.stations?.length ? '' : '<p class="comment-empty-state">O mapa aguarda o cadastro de estações e suas conexões.</p>'}
@@ -3684,831 +3331,59 @@ export function alertsPage(lines = []) {
   const statusLabels = { normal: 'Normal', warning: 'Com atraso', critical: 'Paralisada' };
   const statusColors = { normal: '#28a745', warning: '#ffc107', critical: '#dc3545' };
   const overviewRows = lines.map((line) => {
-    const lineNumber = Number(line.lineNumber);
+    const number = Number(line.lineNumber);
     const status = Object.hasOwn(statusLabels, line.status) ? line.status : 'normal';
     const color = /^#[\da-f]{6}$/i.test(line.color) ? line.color : '#0053A0';
-
-    return `<div class="status-row" data-line-number="${lineNumber}">
-      <div class="line-info-group">
-        <span class="line-number" style="background-color: ${color}${lineNumber === 4 ? '; color: #231F20' : ''}">${lineNumber}</span>
-        <span class="line-name">Linha ${lineNumber} - ${escapeHtml(line.line)}</span>
-      </div>
-      <div class="line-status line-status-${status}">
-        <span class="status-dot" style="background-color: ${statusColors[status]}"></span>
+    return `<a class="status-row alert-line-row" href="/line?number=${number}">
+      <span class="line-info-group">
+        <span class="line-number" style="background-color:${color}">${number}</span>
+        <span class="line-name">Linha ${number} - ${escapeHtml(line.line)}</span>
+      </span>
+      <span class="line-status line-status-${status}">
+        <span class="status-dot" style="background-color:${statusColors[status]}"></span>
         <span class="status-text">${statusLabels[status]}</span>
-      </div>
-    </div>`;
+      </span>
+    </a>`;
   }).join('');
+  const recentAlerts = lines
+    .map((line) => {
+      const status = line.status;
+      const number = Number(line.lineNumber);
+      const color = /^#[\da-f]{6}$/i.test(line.color) ? line.color : '#0053A0';
+      return `<article class="recents-alerts-card">
+        <div class="top-card-page-alerts">
+          <span class="incident ${status === 'critical' ? 'status-critico' : status === 'warning' ? 'status-alerta' : 'status-normal'}">${escapeHtml(SITUATION_LABELS[status])}</span>
+          <span class="time-alerts">Situação atual</span>
+        </div>
+        <p class="alert-description">Linha ${number} - ${escapeHtml(line.line)}: Opera&#231;&#227;o ${escapeHtml(SITUATION_LABELS[status].toLocaleLowerCase('pt-BR'))}.</p>
+        <div class="verified-tag"><img src="/src/assets/images/alert.svg" alt=""><span>Situação cadastrada na rede</span></div>
+        <div class="card-actions">
+          <a class="btn-details" href="/line?number=${number}">Ver detalhes</a>
+          <a class="btn-att" href="/community">Reportar atualização</a>
+        </div>
+      </article>`;
+    }).join('');
 
   return layout('Alertas', `
-    
-    <header>
-        <section class="top-itens">
-            <a href="/" class="header-brand">
-                <img src="/src/assets/images/Icon.svg" alt="logo image">
-                <div class="header-brand-text">
-                    <h1>KeepiMov</h1>
-                    <p>O metrô de SP com você!</p>
-                </div>
-            </a>
-
-            <form class="search-box" action="/lines/search" method="GET">
-                <img src="/src/assets/images/lupa-azul.svg" alt="lupa azul icon">
-                <input type="text" name="term" placeholder="Para qual linha você quer ir?">
-            </form>
-
-            <div class="itens-interact">
-                <a href="">
-                    <img src="/src/assets/images/sino.svg" alt="sino icon">
-                </a>
-                <a href="">
-                    <img src="/src/assets/images/megafone.svg" alt="megfone icon">
-                </a>
-                <button type="button">
-                    <img src="/src/assets/images/lua.svg" alt="lua icon">
-                </button>
-                <a href="/perfil">
-                    <img src="/src/assets/images/perfil.svg" alt="perfil image">
-                </a>
-            </div>
+    ${sitePageHeader()}
+    ${lineRail(lines)}
+    <main class="content-page alerts-page">
+      <section class="content-heading"><p class="content-eyebrow">Status da rede</p><h1>Alertas por linha</h1></section>
+      <div class="alerts-dashboard">
+        <section class="main-left" aria-labelledby="active-alerts-title">
+          <div class="alert-title"><img src="/src/assets/images/alert.svg" alt=""><h2 id="active-alerts-title">Alertas recentes</h2></div>
+          <div class="alerts-grid">${recentAlerts || '<p class="comment-empty-state">Não há alertas ativos no momento.</p>'}</div>
         </section>
-
-        <section class="lines">
-            <div class="lines-container">
-                <div class="lines-track">
-
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #004B87;">1</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 1 - Azul</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #008060;">2</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 2 - Verde</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #EE3E33;">3</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 3 - Vermelha</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #ffc107;"></span>
-                                <span class="status-text">Velocidade Reduzida</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #FFDE00; color: #231F20;">4</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 4 - Amarela</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #7A3FA3;">5</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 5 - Lilás</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #dc3545;"></span>
-                                <span class="status-text">Paralisada</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #F7931E;">6</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 6 - Laranja</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #9A145C;">7</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 7 - Rubi</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #9C9E9F;">8</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 8 - Diamante</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #00A9A5;">9</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 9 - Esmeralda</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #007681;">10</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 10 - Turquesa</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #F37032;">11</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 11 - Coral</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #0B3A70;">12</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 12 - Safira</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #00A859;">13</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 13 - Jade</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #7D8285;">15</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 15 - Prata</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #9D8A4E;">17</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 17 - Ouro</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #004B87;">1</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 1 - Azul</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #008060;">2</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 2 - Verde</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #EE3E33;">3</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 3 - Vermelha</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #ffc107;"></span>
-                                <span class="status-text">Velocidade Reduzida</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #FFDE00; color: #231F20;">4</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 4 - Amarela</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #7A3FA3;">5</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 5 - Lilás</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #dc3545;"></span>
-                                <span class="status-text">Paralisada</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #F7931E;">6</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 6 - Laranja</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #9A145C;">7</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 7 - Rubi</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #9C9E9F;">8</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 8 - Diamante</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #00A9A5;">9</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 9 - Esmeralda</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #007681;">10</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 10 - Turquesa</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #F37032;">11</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 11 - Coral</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #0B3A70;">12</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 12 - Safira</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #00A859;">13</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 13 - Jade</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #7D8285;">15</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 15 - Prata</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a class="line-card" href="/alerts">
-                        <span class="circulo-numero" style="background-color: #9D8A4E;">17</span>
-                        <div class="line-info">
-                            <span class="line-name">Linha 17 - Ouro</span>
-                            <div class="line-status">
-                                <span class="status-dot" style="background-color: #28a745;"></span>
-                                <span class="status-text">Normal</span>
-                            </div>
-                        </div>
-                    </a>
-                </div>
-            </div>
-        </section>
-    </header>
-
-    <main class="alerts-dashboard">
-        <section class="main-left">
-            <div class="alert-title">
-                <img src="/src/assets/images/alert.svg" alt="icone de alerta vermelho">
-                <h2>Alertas Recentes</h2>
-            </div>
-
-           <div class="alerts-grid">
-                <div class="recents-alerts-card">
-                    <div class="top-card-page-alerts">
-                        <span class="incident status-normal">Serviço Normal</span>
-                        <span class="time-alerts">Há 5 min</span>
-                    </div>
-                    <p class="alert-description">Operação normalizada na Linha 2 - Verde</p>
-                    <div class="verified-tag">
-                        <img src="/src/assets/images/verify.svg" alt="">
-                        <span>Verificado por 12 pessoas</span>
-                    </div>
-                    <div class="card-actions">
-                        <button type="button" class="btn-details" popovertarget="alerta-detalhes-1">Ver
-                            Detalhes</button>
-                        <a href="/community" class="btn-att">Reportar Atualização</a>
-                    </div>
-
-                    <div id="alerta-detalhes-1" popover class="details-popover">
-                        <div class="top-card-page-alerts">
-                            <span class="incident status-normal">Serviço Normal</span>
-                            <span class="time-alerts">Há 5 min</span>
-                        </div>
-                        <h3>Linha 2 - Verde</h3>
-                        <p class="alert-description">Operação normalizada na Linha 2 - Verde</p>
-                        <h5>Ocorrência e Impacto Operacional</h5>
-                        <p class="detail-info">O incidente teve início por volta das 7h15, período de pico da manhã,
-                            quando uma oscilação na rede de energia auxiliar comprometeu temporariamente a comunicação
-                            entre o centro de controle operacional e os trens que trafegavam no trecho subterrâneo. Como
-                            medida de segurança para evitar aproximações indesejadas e garantir a integridade dos
-                            usuários, os trens passaram a circular com velocidade reduzida e intervalos maiores entre as
-                            estações Vila Madalena e Vila Prudente.</p>
-                        <h5>Retorno à Normalidade</h5>
-                        <p class="detail-info">Por volta das 10h00, o Metrô emitiu um comunicado oficial informando que os intervalos entre
-                            os trens haviam retornado à média padrão da linha. A situação nos terminais de integração
-                            estabilizou-se rapidamente, e o fluxo de passageiros flui sem retenções desde então. A
-                            companhia reforçou que o sistema de sinalização passará por uma verificação preventiva
-                            adicional durante a próxima madrugada para garantir a estabilidade contínua da operação.</p>
-                        <div class="verified-tag">
-                            <img src="/src/assets/images/verify.svg" alt="">
-                            <span>Verificado por 12 pessoas</span>
-                        </div>
-                        <button type="button" class="btn-close" popovertarget="alerta-detalhes-1"
-                            popovertargetaction="hide">Fechar</button>
-                    </div>
-                </div>
-
-                <div class="recents-alerts-card">
-                    <div class="top-card-page-alerts">
-                        <span class="incident status-critico">Atraso Crítico</span>
-                        <span class="time-alerts">Há 12 min</span>
-                    </div>
-                    <p class="alert-description">Falha técnica na linha 3 Vermelha Estações Brás e Sé</p>
-                    <div class="verified-tag">
-                        <img src="/src/assets/images/verify.svg" alt="">
-                        <span>Verificado por 12 pessoas</span>
-                    </div>
-                    <div class="card-actions">
-                        <button type="button" class="btn-details" popovertarget="alerta-detalhes-5">Ver
-                            Detalhes</button>
-                        <a href="/community" class="btn-att">Reportar Atualização</a>
-                    </div>
-
-                    <div id="alerta-detalhes-5" popover class="details-popover">
-                        <div class="top-card-page-alerts">
-                            <span class="incident status-critico">Atraso Crítico</span>
-                            <span class="time-alerts">Há 12 min</span>
-                        </div>
-                        <h3>Linha 3 - Vermelha</h3>
-                        <p class="alert-description">Falha técnica na linha 3 Vermelha Estações Brás e Sé</p>
-                        <p class="detail-info">Aqui entram as informações extras deste alerta.</p>
-                        <div class="verified-tag">
-                            <img src="/src/assets/images/verify.svg" alt="">
-                            <span>Verificado por 12 pessoas</span>
-                        </div>
-                        <button type="button" class="btn-close" popovertarget="alerta-detalhes-5"
-                            popovertargetaction="hide">Fechar</button>
-                    </div>
-                </div>
-
-                <div class="recents-alerts-card">
-                    <div class="top-card-page-alerts">
-                        <span class="incident status-alerta">Velocidade Reduzida</span>
-                        <span class="time-alerts">Há 15 min</span>
-                    </div>
-                    <p class="alert-description">Lentidão e maior tempo de parada na Estação Luz</p>
-                    <div class="verified-tag">
-                        <img src="/src/assets/images/verify.svg" alt="">
-                        <span>Verificado por 12 pessoas</span>
-                    </div>
-                    <div class="card-actions">
-                        <button type="button" class="btn-details" popovertarget="alerta-detalhes-2">Ver
-                            Detalhes</button>
-                        <a href="/community" class="btn-att">Reportar Atualização</a>
-                    </div>
-
-                    <div id="alerta-detalhes-2" popover class="details-popover">
-                        <div class="top-card-page-alerts">
-                            <span class="incident status-alerta">Velocidade Reduzida</span>
-                            <span class="time-alerts">Há 15 min</span>
-                        </div>
-                        <h3>Estação Luz</h3>
-                        <p class="alert-description">Lentidão e maior tempo de parada na Estação Luz</p>
-                        <p class="detail-info">Aqui entram as informações extras deste alerta.</p>
-                        <div class="verified-tag">
-                            <img src="/src/assets/images/verify.svg" alt="">
-                            <span>Verificado por 12 pessoas</span>
-                        </div>
-                        <button type="button" class="btn-close" popovertarget="alerta-detalhes-2"
-                            popovertargetaction="hide">Fechar</button>
-                    </div>
-                </div>
-
-                <div class="recents-alerts-card">
-                    <div class="top-card-page-alerts">
-                        <span class="incident status-normal">Serviço Normal</span>
-                        <span class="time-alerts">Há 5 min</span>
-                    </div>
-                    <p class="alert-description">Circulação totalmente normalizada na Linha 4-Amarela</p>
-                    <div class="verified-tag">
-                        <img src="/src/assets/images/verify.svg" alt="">
-                        <span>Verificado por 12 pessoas</span>
-                    </div>
-                    <div class="card-actions">
-                        <button type="button" class="btn-details" popovertarget="alerta-detalhes-3">Ver
-                            Detalhes</button>
-                        <a href="/community" class="btn-att">Reportar Atualização</a>
-                    </div>
-
-                    <div id="alerta-detalhes-3" popover class="details-popover">
-                        <div class="top-card-page-alerts">
-                            <span class="incident status-normal">Serviço Normal</span>
-                            <span class="time-alerts">Há 5 min</span>
-                        </div>
-                        <h3>Linha 4 - Amarela</h3>
-                        <p class="alert-description">Circulação totalmente normalizada na Linha 4-Amarela</p>
-                        <p class="detail-info">Aqui entram as informações extras deste alerta.</p>
-                        <div class="verified-tag">
-                            <img src="/src/assets/images/verify.svg" alt="">
-                            <span>Verificado por 12 pessoas</span>
-                        </div>
-                        <button type="button" class="btn-close" popovertarget="alerta-detalhes-3"
-                            popovertargetaction="hide">Fechar</button>
-                    </div>
-                </div>
-
-                <div class="recents-alerts-card">
-                    <div class="top-card-page-alerts">
-                        <span class="incident status-critico">Atraso Crítico</span>
-                        <span class="time-alerts">Há 12 min</span>
-                    </div>
-                    <p class="alert-description">Falha técnica na linha 3 Vermelha Estações Brás e Sé</p>
-                    <div class="verified-tag">
-                        <img src="/src/assets/images/verify.svg" alt="">
-                        <span>Verificado por 12 pessoas</span>
-                    </div>
-                    <div class="card-actions">
-                        <button type="button" class="btn-details" popovertarget="alerta-detalhes-5">Ver
-                            Detalhes</button>
-                        <a href="/community" class="btn-att">Reportar Atualização</a>
-                    </div>
-
-                    <div id="alerta-detalhes-5" popover class="details-popover">
-                        <div class="top-card-page-alerts">
-                            <span class="incident status-critico">Atraso Crítico</span>
-                            <span class="time-alerts">Há 12 min</span>
-                        </div>
-                        <h3>Linha 3 - Vermelha</h3>
-                        <p class="alert-description">Falha técnica na linha 3 Vermelha Estações Brás e Sé</p>
-                        <p class="detail-info">Aqui entram as informações extras deste alerta.</p>
-                        <div class="verified-tag">
-                            <img src="/src/assets/images/verify.svg" alt="">
-                            <span>Verificado por 12 pessoas</span>
-                        </div>
-                        <button type="button" class="btn-close" popovertarget="alerta-detalhes-5"
-                            popovertargetaction="hide">Fechar</button>
-                    </div>
-                </div>
-
-                <div class="recents-alerts-card">
-                    <div class="top-card-page-alerts">
-                        <span class="incident status-normal">Serviço Normal</span>
-                        <span class="time-alerts">Há 5 min</span>
-                    </div>
-                    <p class="alert-description">Operação normalizada na Linha 2 - Verde</p>
-                    <div class="verified-tag">
-                        <img src="/src/assets/images/verify.svg" alt="">
-                        <span>Verificado por 12 pessoas</span>
-                    </div>
-                    <div class="card-actions">
-                        <button type="button" class="btn-details" popovertarget="alerta-detalhes-4">Ver
-                            Detalhes</button>
-                        <a href="/community" class="btn-att">Reportar Atualização</a>
-                    </div>
-
-                    <div id="alerta-detalhes-4" popover class="details-popover">
-                        <div class="top-card-page-alerts">
-                            <span class="incident status-normal">Serviço Normal</span>
-                            <span class="time-alerts">Há 5 min</span>
-                        </div>
-                        <h3>Linha 2 - Verde</h3>
-                        <p class="alert-description">Operação normalizada na Linha 2 - Verde</p>
-                        <p class="detail-info">Aqui entram as informações extras deste alerta.</p>
-                        <div class="verified-tag">
-                            <img src="/src/assets/images/verify.svg" alt="">
-                            <span>Verificado por 12 pessoas</span>
-                        </div>
-                        <button type="button" class="btn-close" popovertarget="alerta-detalhes-4"
-                            popovertargetaction="hide">Fechar</button>
-                    </div>
-                </div>
-
-                <div class="recents-alerts-card">
-                    <div class="top-card-page-alerts">
-                        <span class="incident status-normal">Serviço Normal</span>
-                        <span class="time-alerts">Há 5 min</span>
-                    </div>
-                    <p class="alert-description">Circulação totalmente normalizada na Linha 4-Amarela</p>
-                    <div class="verified-tag">
-                        <img src="/src/assets/images/verify.svg" alt="">
-                        <span>Verificado por 12 pessoas</span>
-                    </div>
-                    <div class="card-actions">
-                        <button type="button" class="btn-details" popovertarget="alerta-detalhes-3">Ver
-                            Detalhes</button>
-                        <a href="/community" class="btn-att">Reportar Atualização</a>
-                    </div>
-
-                    <div id="alerta-detalhes-3" popover class="details-popover">
-                        <div class="top-card-page-alerts">
-                            <span class="incident status-normal">Serviço Normal</span>
-                            <span class="time-alerts">Há 5 min</span>
-                        </div>
-                        <h3>Linha 4 - Amarela</h3>
-                        <p class="alert-description">Circulação totalmente normalizada na Linha 4-Amarela</p>
-                        <p class="detail-info">Aqui entram as informações extras deste alerta.</p>
-                        <div class="verified-tag">
-                            <img src="/src/assets/images/verify.svg" alt="">
-                            <span>Verificado por 12 pessoas</span>
-                        </div>
-                        <button type="button" class="btn-close" popovertarget="alerta-detalhes-3"
-                            popovertargetaction="hide">Fechar</button>
-                    </div>
-                </div>
-
-                <div class="recents-alerts-card">
-                    <div class="top-card-page-alerts">
-                        <span class="incident status-critico">Atraso Crítico</span>
-                        <span class="time-alerts">Há 12 min</span>
-                    </div>
-                    <p class="alert-description">Falha técnica na linha 3 Vermelha Estações Brás e Sé</p>
-                    <div class="verified-tag">
-                        <img src="/src/assets/images/verify.svg" alt="">
-                        <span>Verificado por 12 pessoas</span>
-                    </div>
-                    <div class="card-actions">
-                        <button type="button" class="btn-details" popovertarget="alerta-detalhes-5">Ver
-                            Detalhes</button>
-                        <a href="/community" class="btn-att">Reportar Atualização</a>
-                    </div>
-
-                    <div id="alerta-detalhes-5" popover class="details-popover">
-                        <div class="top-card-page-alerts">
-                            <span class="incident status-critico">Atraso Crítico</span>
-                            <span class="time-alerts">Há 12 min</span>
-                        </div>
-                        <h3>Linha 3 - Vermelha</h3>
-                        <p class="alert-description">Falha técnica na linha 3 Vermelha Estações Brás e Sé</p>
-                        <p class="detail-info">Aqui entram as informações extras deste alerta.</p>
-                        <div class="verified-tag">
-                            <img src="/src/assets/images/verify.svg" alt="">
-                            <span>Verificado por 12 pessoas</span>
-                        </div>
-                        <button type="button" class="btn-close" popovertarget="alerta-detalhes-5"
-                            popovertargetaction="hide">Fechar</button>
-                    </div>
-                </div>
-
-                <div class="recents-alerts-card">
-                    <div class="top-card-page-alerts">
-                        <span class="incident status-alerta">Velocidade Reduzida</span>
-                        <span class="time-alerts">Há 15 min</span>
-                    </div>
-                    <p class="alert-description">Lentidão e maior tempo de parada na Estação Luz</p>
-                    <div class="verified-tag">
-                        <img src="/src/assets/images/verify.svg" alt="">
-                        <span>Verificado por 12 pessoas</span>
-                    </div>
-                    <div class="card-actions">
-                        <button type="button" class="btn-details" popovertarget="alerta-detalhes-6">Ver
-                            Detalhes</button>
-                        <a href="/community" class="btn-att">Reportar Atualização</a>
-                    </div>
-
-                    <div id="alerta-detalhes-6" popover class="details-popover">
-                        <div class="top-card-page-alerts">
-                            <span class="incident status-alerta">Velocidade Reduzida</span>
-                            <span class="time-alerts">Há 15 min</span>
-                        </div>
-                        <h3>Estação Luz</h3>
-                        <p class="alert-description">Lentidão e maior tempo de parada na Estação Luz</p>
-                        <p class="detail-info">Aqui entram as informações extras deste alerta.</p>
-                        <div class="verified-tag">
-                            <img src="/src/assets/images/verify.svg" alt="">
-                            <span>Verificado por 12 pessoas</span>
-                        </div>
-                        <button type="button" class="btn-close" popovertarget="alerta-detalhes-6"
-                            popovertargetaction="hide">Fechar</button>
-                    </div>
-                </div>
-
-                <div class="recents-alerts-card">
-                    <div class="top-card-page-alerts">
-                        <span class="incident status-normal">Serviço Normal</span>
-                        <span class="time-alerts">Há 5 min</span>
-                    </div>
-                    <p class="alert-description">Circulação totalmente normalizada na Linha 4-Amarela</p>
-                    <div class="verified-tag">
-                        <img src="/src/assets/images/verify.svg" alt="">
-                        <span>Verificado por 12 pessoas</span>
-                    </div>
-                    <div class="card-actions">
-                        <button type="button" class="btn-details" popovertarget="alerta-detalhes-3">Ver
-                            Detalhes</button>
-                        <a href="/community" class="btn-att">Reportar Atualização</a>
-                    </div>
-
-                    <div id="alerta-detalhes-3" popover class="details-popover">
-                        <div class="top-card-page-alerts">
-                            <span class="incident status-normal">Serviço Normal</span>
-                            <span class="time-alerts">Há 5 min</span>
-                        </div>
-                        <h3>Linha 4 - Amarela</h3>
-                        <p class="alert-description">Circulação totalmente normalizada na Linha 4-Amarela</p>
-                        <p class="detail-info">Aqui entram as informações extras deste alerta.</p>
-                        <div class="verified-tag">
-                            <img src="/src/assets/images/verify.svg" alt="">
-                            <span>Verificado por 12 pessoas</span>
-                        </div>
-                        <button type="button" class="btn-close" popovertarget="alerta-detalhes-3"
-                            popovertargetaction="hide">Fechar</button>
-                    </div>
-                </div>
-
-                 <div class="recents-alerts-card">
-                    <div class="top-card-page-alerts">
-                        <span class="incident status-critico">Atraso Crítico</span>
-                        <span class="time-alerts">Há 12 min</span>
-                    </div>
-                    <p class="alert-description">Falha técnica na linha 3 Vermelha Estações Brás e Sé</p>
-                    <div class="verified-tag">
-                        <img src="/src/assets/images/verify.svg" alt="">
-                        <span>Verificado por 12 pessoas</span>
-                    </div>
-                    <div class="card-actions">
-                        <button type="button" class="btn-details" popovertarget="alerta-detalhes-5">Ver
-                            Detalhes</button>
-                        <a href="/community" class="btn-att">Reportar Atualização</a>
-                    </div>
-
-                    <div id="alerta-detalhes-5" popover class="details-popover">
-                        <div class="top-card-page-alerts">
-                            <span class="incident status-critico">Atraso Crítico</span>
-                            <span class="time-alerts">Há 12 min</span>
-                        </div>
-                        <h3>Linha 3 - Vermelha</h3>
-                        <p class="alert-description">Falha técnica na linha 3 Vermelha Estações Brás e Sé</p>
-                        <p class="detail-info">Aqui entram as informações extras deste alerta.</p>
-                        <div class="verified-tag">
-                            <img src="/src/assets/images/verify.svg" alt="">
-                            <span>Verificado por 12 pessoas</span>
-                        </div>
-                        <button type="button" class="btn-close" popovertarget="alerta-detalhes-5"
-                            popovertargetaction="hide">Fechar</button>
-                    </div>
-                </div>
-
-                <div class="recents-alerts-card">
-                    <div class="top-card-page-alerts">
-                        <span class="incident status-normal">Serviço Normal</span>
-                        <span class="time-alerts">Há 5 min</span>
-                    </div>
-                    <p class="alert-description">Circulação totalmente normalizada na Linha 4-Amarela</p>
-                    <div class="verified-tag">
-                        <img src="/src/assets/images/verify.svg" alt="">
-                        <span>Verificado por 12 pessoas</span>
-                    </div>
-                    <div class="card-actions">
-                        <button type="button" class="btn-details" popovertarget="alerta-detalhes-7">Ver
-                            Detalhes</button>
-                        <a href="/community" class="btn-att">Reportar Atualização</a>
-                    </div>
-
-                    <div id="alerta-detalhes-7" popover class="details-popover">
-                        <div class="top-card-page-alerts">
-                            <span class="incident status-normal">Serviço Normal</span>
-                            <span class="time-alerts">Há 5 min</span>
-                        </div>
-                        <h3>Linha 4 - Amarela</h3>
-                        <p class="alert-description">Circulação totalmente normalizada na Linha 4-Amarela</p>
-                        <p class="detail-info">Aqui entram as informações extras deste alerta.</p>
-                        <div class="verified-tag">
-                            <img src="/src/assets/images/verify.svg" alt="">
-                            <span>Verificado por 12 pessoas</span>
-                        </div>
-                        <button type="button" class="btn-close" popovertarget="alerta-detalhes-7"
-                            popovertargetaction="hide">Fechar</button>
-                    </div>
-                </div>
-            </div>
-        </section>
-
         <section class="main-right">
-            <div class="network-status-card">
-                <div class="status-header">
-                    <h3>Status da Rede - Visão Geral</h3>
-                </div>
-
-                <div class="status-table">
-                    <div class="status-table-header">
-                        <span>Linhas</span>
-                        <span>Status</span>
-                    </div>
-                    ${overviewRows}
-                </div>
-            </div>
+          <div class="network-status-card" aria-label="Status de todas as linhas">
+            <div class="status-header"><h3>Status da rede - Visão geral</h3></div>
+            <div class="status-table-header"><span>Linhas</span><span>Status</span></div>
+            ${overviewRows || '<p class="comment-empty-state">Nenhuma linha cadastrada.</p>'}
+          </div>
         </section>
-
+      </div>
     </main>
-
-    `);
+  `);
 }
 
 export function linesPage(list) {
@@ -4535,10 +3410,9 @@ export function linesPage(list) {
   `);
 }
 
-export function registerPage({ lines = [], error } = {}) {
+export function registerPage({ lines = [], error, values = {} } = {}) {
   return layout('Cadastro', `
     ${sitePageHeader()}
-    ${lineRail(lines)}
     <main class="container-cadastro">
       <section class="cadastro-card">
         <h2 class="title-cadastro">Cadastro</h2>
@@ -4547,17 +3421,17 @@ export function registerPage({ lines = [], error } = {}) {
           <div class="form-line">
             <div>
               <label for="nome">NOME</label>
-              <input type="text" placeholder="Insira seu nome" id="nome" name="nome" maxlength="100" required>
+              <input type="text" placeholder="Insira seu nome" id="nome" name="nome" maxlength="100" value="${escapeHtml(values.name)}" required>
             </div>
           </div>
           <div class="form-line">
             <div>
               <label for="email">E-MAIL</label>
-              <input type="email" placeholder="Insira seu email" id="email" name="email" maxlength="150" required>
+              <input type="email" placeholder="Insira seu email" id="email" name="email" maxlength="150" value="${escapeHtml(values.email)}" required>
             </div>
             <div>
               <label for="confirmar-email">CONFIRMAR E-MAIL</label>
-              <input type="email" placeholder="Confirme o email" id="confirmar-email" name="confirmar-email" maxlength="150" required>
+              <input type="email" placeholder="Confirme o email" id="confirmar-email" name="confirmar-email" maxlength="150" value="${escapeHtml(values.confirmEmail)}" required>
             </div>
           </div>
           <div class="form-line">
@@ -4572,15 +3446,6 @@ export function registerPage({ lines = [], error } = {}) {
           </div>
           <button type="submit" class="botao-cadastrar">CADASTRAR</button>
           <p class="login-link">Já possui uma conta? <a href="/login">Entrar</a></p>
-          <div class="form-divider"><span>ou</span></div>
-          <div class="social-login">
-            <button type="button" class="botao-social" disabled title="Cadastro com Google em breve">
-              <img src="/src/assets/images/google.svg" alt="">Google (em breve)
-            </button>
-            <button type="button" class="botao-social" disabled title="Cadastro com GitHub em breve">
-              <img src="/src/assets/images/github.svg" alt="">GitHub (em breve)
-            </button>
-          </div>
         </form>
       </section>
     </main>
@@ -4596,11 +3461,10 @@ function escapeHtml(value) {
     .split("'").join('&#39;');
 }
 
-export function loginPage({ lines = [], next = '/perfil', error } = {}) {
+export function loginPage({ lines = [], next = '/perfil', error, email = '' } = {}) {
   const action = `/login?next=${escapeHtml(next)}`;
   return layout('Login', `
     ${sitePageHeader()}
-    ${lineRail(lines)}
     <main class="container-login">
       <section class="login-card">
         <div class="login-form-area">
@@ -4608,7 +3472,7 @@ export function loginPage({ lines = [], next = '/perfil', error } = {}) {
           <form class="login-form" method="POST" action="${escapeHtml(action)}">
             <div class="form-group">
               <label for="login-email">USUÁRIO</label>
-              <input id="login-email" type="email" name="email" placeholder="Digite seu email" autocomplete="username" required>
+              <input id="login-email" type="email" name="email" placeholder="Digite seu email" autocomplete="username" value="${escapeHtml(email)}" required>
             </div>
             <div class="form-group">
               <label for="login-password">SENHA</label>
@@ -4621,15 +3485,6 @@ export function loginPage({ lines = [], next = '/perfil', error } = {}) {
             <button type="submit" class="botao-entrar">ENTRAR</button>
             <p class="cadastro-redirect">Ainda não possui um login? <a href="/register">Cadastre-se</a></p>
           </form>
-          <div class="divider"><span>ou</span></div>
-          <div class="social-login">
-            <button type="button" class="botao-social" disabled title="Login com Google em breve">
-              <img src="/src/assets/images/google.svg" alt="">Google
-            </button>
-            <button type="button" class="botao-social" disabled title="Login com GitHub em breve">
-              <img src="/src/assets/images/github.svg" alt="">GitHub
-            </button>
-          </div>
         </div>
       </section>
     </main>

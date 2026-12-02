@@ -26,21 +26,24 @@ export async function findStations(term) {
 
   const [rows] = await pool.query(
     `SELECT s.id, s.name,
-            GROUP_CONCAT(DISTINCT l.line_number ORDER BY l.line_number) AS line_numbers
+            GROUP_CONCAT(DISTINCT CONCAT(l.line_number, ' ', l.name) ORDER BY l.line_number SEPARATOR '|') AS line_labels
      FROM stations s
      INNER JOIN line_stations ls ON ls.station_id = s.id
      INNER JOIN metro_lines l ON l.id = ls.metro_line_id
-     WHERE s.name LIKE ?
+     WHERE s.name LIKE ? OR l.name LIKE ?
      GROUP BY s.id, s.name
      ORDER BY s.name
      LIMIT 10`,
-    [`%${search}%`]
+    [`%${search}%`, `%${search}%`]
   );
 
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
-    lineNumbers: String(row.line_numbers).split(',').map(Number),
+    lineLabels: String(row.line_labels).split('|').map((label) => {
+      const [number, ...name] = label.split(' ');
+      return `Linha ${number} ${name.join(' ').replace(/^./, (letter) => letter.toLocaleUpperCase('pt-BR'))}`;
+    }),
   }));
 }
 

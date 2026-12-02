@@ -47,7 +47,10 @@ export async function findByNumber(number) {
   }
 
   const [stations] = await pool.query(
-    `SELECT s.name, ls.stop_order
+    `SELECT s.name, ls.stop_order,
+            (SELECT COUNT(*)
+             FROM line_stations interchange
+             WHERE interchange.station_id = s.id) AS interchange_count
      FROM line_stations ls
      INNER JOIN stations s ON s.id = ls.station_id
      WHERE ls.metro_line_id = ?
@@ -61,6 +64,7 @@ export async function findByNumber(number) {
     stations: stations.map((station) => ({
       name: station.name,
       order: station.stop_order,
+      isInterchange: Number(station.interchange_count) > 1,
     })),
   };
 }
