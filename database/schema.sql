@@ -13,6 +13,7 @@ CREATE TABLE users (
   id INT AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(100) NOT NULL,
   email VARCHAR(150) NOT NULL UNIQUE,
+  bio TEXT NULL,
   password_hash CHAR(60) NOT NULL,
   role ENUM('admin', 'customer') NOT NULL DEFAULT 'customer',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -76,6 +77,17 @@ CREATE TABLE favorite_lines (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (metro_line_id) REFERENCES metro_lines(id) ON DELETE CASCADE
+);
+
+CREATE TABLE saved_routes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  origin_station_id INT NOT NULL,
+  destination_station_id INT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (origin_station_id) REFERENCES stations(id) ON DELETE CASCADE,
+  FOREIGN KEY (destination_station_id) REFERENCES stations(id) ON DELETE CASCADE
 );
 
 
