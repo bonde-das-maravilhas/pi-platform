@@ -11,6 +11,8 @@ export const pageRoutes = [
   { method: 'GET', path: '/perfil/posts', handler: pageController.profilePosts, access: 'authenticated' },
   { method: 'GET', path: '/perfil/rotas', handler: pageController.profileRoutes, access: 'authenticated' },
   { method: 'POST', path: '/perfil/rotas/:id/remover', handler: pageController.removeSavedRoute, access: 'authenticated' },
+  { method: 'GET', path: '/perfil/:id', handler: pageController.publicProfile, optionalAuth: true },
+  { method: 'GET', path: '/perfil/:id/posts', handler: pageController.publicProfilePosts, optionalAuth: true },
   { method: 'GET', path: '/esqueceu', handler: pageController.forgotPassword },
   { method: 'GET', path: '/forgot-password', handler: pageController.forgotPassword },
   { method: 'GET', path: '/login', handler: authController.showLogin, optionalAuth: true },

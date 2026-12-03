@@ -9,7 +9,11 @@ function layout(title, content, { bodyClass = '', showFooter = true } = {}) {
     'Esqueceu a senha': '/src/styles/esqueceu.css',
     'Linhas': '/src/styles/line.css',
   };
-  const pageStyle = title.startsWith('Linha ') ? '/src/styles/line.css' : pageStyles[title];
+  const pageStyle = title.startsWith('Linha ')
+    ? '/src/styles/line.css'
+    : title.startsWith('Perfil') || title.startsWith('Posts de ') || title.startsWith('Publicações de ')
+      ? '/src/styles/profile.css'
+      : pageStyles[title];
 
   return `
     <!DOCTYPE html>
@@ -36,6 +40,7 @@ function layout(title, content, { bodyClass = '', showFooter = true } = {}) {
       <body class="${bodyClass}">
         ${content}
         ${showFooter ? publicFooter() : ''}
+        <script src="https://vlibras.gov.br/app/vlibras-plugin.js"></script>
       </body>
     </html>
   `;
@@ -1529,7 +1534,7 @@ export function linePage(line, lines = []) {
     ? 'em operação transitória'
     : lineNumber === 6
       ? 'integrações com outras linhas são tarifadas'
-      : 'tarifa unitária da rede';
+      : 'Pagamento por aproximação ou Bilhete Único';
   return layout(`Linha ${lineNumber} - ${line.line}`, `
     ${sitePageHeader()}
     ${lineRail(lines)}
@@ -1597,7 +1602,7 @@ export function linePage(line, lines = []) {
                 <div class="metric-text"><span class="metric-label">Velocidade média</span><strong class="metric-value">${escapeHtml(lineInfo.speed)}</strong></div>
               </div>
             </div>
-            <p class="line-info-note">Percurso de ponta a ponta; velocidade média calculada a partir da extensão e do tempo estimado.</p>
+            <p class="line-info-note">Estimativas do percurso completo entre as estações terminais. A velocidade média é calculada com base na distância e no tempo estimado.</p>
           </section>
           <section class="line-page-card">
             <div class="section-title">
@@ -1617,16 +1622,16 @@ export function linePage(line, lines = []) {
               <div class="useful-item">
                 <img src="/src/assets/images/useful-accessibility.svg" alt="">
                 <h3>Acessibilidade</h3>
-                <p>Elevadores, rampas e banheiros adaptados em diversas estações</p>
+                <p>Consulte os recursos de acessibilidade disponíveis em cada estação antes da viagem.</p>
               </div>
               <div class="useful-item">
                 <img src="/src/assets/images/useful-clock.svg" alt="">
-                <h3>Horários</h3>
+                <h3>Horários de funcionamento</h3>
                 <p>${escapeHtml(serviceHours)}.</p>
               </div>
               <div class="useful-item">
                 <img src="/src/assets/images/useful-money.svg" alt="">
-                <h3>Valor da Passagem</h3>
+                <h3>Tarifa</h3>
                 <p><strong>${escapeHtml(fare)}</strong> (${escapeHtml(fareNote)})</p>
               </div>
             </div>
@@ -2186,6 +2191,63 @@ export function profilePage(user, lines = [], stats = {}, message = '') {
       </section>
     </main>
     `);
+}
+
+export function publicProfilePage(profileUser, lines = [], stats = {}) {
+  return layout(`Perfil de ${profileUser.name}`, `
+    ${sitePageHeader()}
+    ${lineRail(lines)}
+    <main class="perfil">
+      ${profileSummary(profileUser, stats)}
+      <section class="perfil-card">
+        <nav class="abas" aria-label="Seções do perfil">
+          <a class="aba" href="/perfil/${Number(profileUser.id)}" aria-current="page">Perfil</a>
+          <a class="aba" href="/perfil/${Number(profileUser.id)}/posts">Publicações</a>
+        </nav>
+        <section class="painel">
+          <div class="perfil-info">
+            <section>
+              <h2>Informações</h2>
+              <div class="info-item"><p class="info-rotulo">Membro desde</p><p class="info-valor">${profileUser.createdAt ? escapeHtml(new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date(profileUser.createdAt))) : 'Não informado'}</p></div>
+            </section>
+            <section>
+              <h2>Sobre mim</h2>
+              <p class="info-valor">${escapeHtml(profileUser.bio) || 'Este usuário ainda não adicionou uma descrição.'}</p>
+            </section>
+          </div>
+        </section>
+      </section>
+    </main>
+  `);
+}
+
+export function publicProfilePostsPage(profileUser, viewer, lines = [], posts = [], stats = {}) {
+  const profileId = Number(profileUser.id);
+  const postCards = posts.map((post) => postCard(post, viewer, `/perfil/${profileId}/posts`)).join('');
+  return layout(`Publicações de ${profileUser.name}`, `
+    ${sitePageHeader()}
+    ${lineRail(lines)}
+    <main class="perfil">
+      ${profileSummary(profileUser, stats)}
+      <section class="perfil-card">
+        <nav class="abas" aria-label="Seções do perfil">
+          <a class="aba" href="/perfil/${profileId}">Perfil</a>
+          <a class="aba" href="/perfil/${profileId}/posts" aria-current="page">Publicações</a>
+        </nav>
+        <section class="painel">
+          <div class="painel-post">
+            <div class="post-coluna">
+              <div class="community-title">
+                <img src="/src/assets/images/community.svg" alt="">
+                <h3>Publicações de ${escapeHtml(profileUser.name)}</h3>
+              </div>
+              <div class="posts">${postCards || '<p class="comment-empty-state">Este usuário ainda não publicou atualizações.</p>'}</div>
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+  `);
 }
 
 export function profilePostsPage(user, lines = [], posts = [], stats = {}) {

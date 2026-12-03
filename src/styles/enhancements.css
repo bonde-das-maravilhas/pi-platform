@@ -2808,3 +2808,70 @@ body.dark-theme .container-login .login-form input::placeholder {
         width: 100%;
     }
 }
+
+@media (max-width: 420px) {
+    .dynamic-lines .lines-track,
+    .dynamic-lines .line-cards-group {
+        gap: 8px;
+    }
+
+    .dynamic-lines .lines-track {
+        padding: 6px;
+    }
+
+    .dynamic-lines .line-card {
+        flex: 0 1 auto;
+        width: max-content;
+        max-width: calc(100vw - 40px);
+        min-width: 0;
+        gap: 6px;
+        padding: 4px 6px;
+        white-space: normal;
+    }
+
+    .dynamic-lines .circulo-numero {
+        flex: 0 0 26px;
+        width: 26px;
+        min-width: 26px;
+        height: 26px;
+        font-size: 11px;
+    }
+
+    .dynamic-lines .line-info {
+        flex: 1 1 auto;
+        min-width: 0;
+        max-width: 100%;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 5px;
+        padding: 3px 6px;
+        border-radius: 8px;
+        background-color: var(--theme-surface-raised, #F4F9FF);
+        white-space: normal;
+    }
+
+    .dynamic-lines .line-name {
+        min-width: 0;
+        font-size: 11px;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
+        text-overflow: clip;
+        white-space: normal;
+    }
+
+    .dynamic-lines .line-status {
+        flex: 0 1 auto;
+        gap: 0;
+        white-space: nowrap;
+    }
+
+    .dynamic-lines .status-dot {
+        display: none;
+    }
+
+    .dynamic-lines .status-text {
+        font-size: 10px;
+        line-height: 1.25;
+    }
+}

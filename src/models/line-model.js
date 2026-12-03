@@ -50,7 +50,12 @@ export async function findByNumber(number) {
     `SELECT s.name, ls.stop_order,
             (SELECT COUNT(*)
              FROM line_stations interchange
-             WHERE interchange.station_id = s.id) AS interchange_count
+             WHERE interchange.station_id = s.id) AS interchange_count,
+            (SELECT GROUP_CONCAT(DISTINCT other_line.line_number ORDER BY other_line.line_number)
+             FROM line_stations interchange
+             INNER JOIN metro_lines other_line ON other_line.id = interchange.metro_line_id
+             WHERE interchange.station_id = s.id
+               AND interchange.metro_line_id <> ls.metro_line_id) AS connected_lines
      FROM line_stations ls
      INNER JOIN stations s ON s.id = ls.station_id
      WHERE ls.metro_line_id = ?
@@ -65,6 +70,9 @@ export async function findByNumber(number) {
       name: station.name,
       order: station.stop_order,
       isInterchange: Number(station.interchange_count) > 1,
+      connectedLines: station.connected_lines
+        ? station.connected_lines.split(',').map(Number)
+        : [],
     })),
   };
 }

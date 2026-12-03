@@ -6,10 +6,13 @@ import {
   forgotPasswordPage,
   homePage,
   mapPage,
+  notFoundPage,
   privacyPage,
   profilePage,
   profilePostsPage,
   profileRoutesPage,
+  publicProfilePage,
+  publicProfilePostsPage,
   termsPage,
 } from '../views/view.js';
 import { readFormBody, sendHtml, sendRedirect } from '../utils/http.js';
@@ -74,6 +77,49 @@ export async function removeSavedRoute({ response, user, params }) {
   const id = parseId(params.id);
   if (id) await savedRouteModel.remove(user.id, id);
   return sendRedirect(response, '/perfil/rotas');
+}
+
+export async function publicProfile({ response, params, user }) {
+  const id = parseId(params.id);
+  if (!id) {
+    return sendHtml(response, 404, notFoundPage());
+  }
+  if (user && Number(user.id) === id) {
+    return sendRedirect(response, '/perfil');
+  }
+
+  const profileUser = await userModel.findById(id);
+  if (!profileUser) {
+    return sendHtml(response, 404, notFoundPage());
+  }
+
+  const [lines, stats] = await Promise.all([
+    lineModel.findAllWithStatus(),
+    userModel.findProfileStats(id),
+  ]);
+  return sendHtml(response, 200, publicProfilePage(profileUser, lines, stats));
+}
+
+export async function publicProfilePosts({ response, params, user }) {
+  const id = parseId(params.id);
+  if (!id) {
+    return sendHtml(response, 404, notFoundPage());
+  }
+  if (user && Number(user.id) === id) {
+    return sendRedirect(response, '/perfil/posts');
+  }
+
+  const profileUser = await userModel.findById(id);
+  if (!profileUser) {
+    return sendHtml(response, 404, notFoundPage());
+  }
+
+  const [lines, posts, stats] = await Promise.all([
+    lineModel.findAllWithStatus(),
+    postModel.findByUserId(id, user?.id ?? 0),
+    userModel.findProfileStats(id),
+  ]);
+  return sendHtml(response, 200, publicProfilePostsPage(profileUser, user, lines, posts, stats));
 }
 
 export async function forgotPassword({ response }) {

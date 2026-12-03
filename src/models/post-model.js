@@ -79,12 +79,13 @@ export async function findRecent(userId = null) {
   return addAttachments(rows.map(toPost));
 }
 
-export async function findByUserId(userId) {
+export async function findByUserId(userId, viewerId = userId) {
+  const resolvedViewerId = viewerId ?? 0;
   const [rows] = await pool.query(
     `${POST_SELECT}
      WHERE p.user_id = ?
      ORDER BY p.created_at DESC, p.id DESC`,
-    [userId, userId, userId]
+    [resolvedViewerId, resolvedViewerId, userId]
   );
   return addAttachments(rows.map(toPost));
 }
